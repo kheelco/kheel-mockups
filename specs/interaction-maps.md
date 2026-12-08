@@ -120,7 +120,7 @@ indented under a declaration, one of its **properties**.
 map <id> "<name>"
   intro: <text>
   actions: rows | labels
-  content: shown | hidden
+  content: key | all | hidden
 ```
 
 | Part | Holds |
@@ -128,7 +128,7 @@ map <id> "<name>"
 | `id`, `name` | The map's identity, unique in the project space, and its heading. |
 | `intro` | Optional: a sentence or two on what the map covers. |
 | `actions` | Optional: how declared actions and outcomes are drawn ([Actions and outcomes](#actions-and-outcomes)). `rows` (the default) or `labels`. |
-| `content` | Optional: whether cards draw their content ([Content](#content)). `shown` (the default) or `hidden`, for a compact overview. Hidden content is still shown in a card's details. |
+| `content` | Optional: how much of their content cards draw ([What a card shows](#what-a-card-shows)). `key` (the default) draws the key content and a summary of the rest, `all` draws everything, and `hidden` draws none, for a compact overview. Content not drawn is still listed in a card's details. |
 
 ### Lanes
 
@@ -148,9 +148,10 @@ every card **must** name one with `in`. A map with no lanes is one open grid.
   req [<req-id>]: <text>
   refs: <reference> [<reference> …]
   mockup: <reference> [<reference> …]
-  field <id> "<label>" [<type>] [required]
-  info <id> "<label>" [<type>]
-  list <id> "<label>" [table | gallery | list]
+  field <id> "<label>" [<type>] [required] [key]
+  info <id> "<label>" [<type>] [key]
+  list <id> "<label>" [table | gallery | list] [key]
+  group <id> "<label>" [key]
   action <id> "<label>"
   outcome <id> "<label>" [success | failure]
 ```
@@ -179,7 +180,7 @@ The **kind** says what the card stands for.
 | `req` | A requirement, one per line, in the order they matter. An optional id (`req R2: …`) lets something outside refer to it; without one, a requirement is numbered by its position. |
 | `refs` | Optional: what the card serves (use cases, tickets, requirements kept elsewhere), as [references](#references) separated by spaces. |
 | `mockup` | Optional: the mockups that show this element, as [references](#references) separated by spaces. |
-| `field`, `info`, `list` | The element's key content ([Content](#content)). UI elements only. |
+| `field`, `info`, `list`, `group` | The element's content ([Content](#content)). UI elements only. |
 | `action` | Something the person does on a UI element: a button, a link, a submission. UI elements only. |
 | `outcome` | A way a process can end, with `success` or `failure` where it is one of those. Processes only. |
 
@@ -194,12 +195,17 @@ every label on the screen: enough that someone reading the map knows what the el
 what it must show.
 
 ```
-field <id> "<label>" [<type>] [required]
-info <id> "<label>" [<type>]
-list <id> "<label>" [table | gallery | list]
+field <id> "<label>" [<type>] [required] [key]
+info <id> "<label>" [<type>] [key]
+list <id> "<label>" [table | gallery | list] [key]
   field | info | action …
   empty: <text>
+group <id> "<label>" [key]
+  field | info …
 ```
+
+Every content item is stated, however many there are. Which of them a card draws is decided separately
+([What a card shows](#what-a-card-shows)), so a long form can be written in full without crowding the canvas.
 
 - A **field** is something the person enters or chooses. Its type is one of `text`, `long-text`, `email`,
   `password`, `number`, `money`, `date`, `time`, `choice`, `multi-choice`, `toggle`, `file` or `search`, and is
@@ -210,6 +216,9 @@ list <id> "<label>" [table | gallery | list]
   `table`, `gallery` or `list` (the default). Indented under it are what each item shows (its `field`s and
   `info`s, which are a table's columns) and what can be done to each item (its `action`s). `empty:` says what is
   shown when the list has no items.
+- A **group** gathers related fields and infos under one label (*Postal address*, *Experience*), as a section of a
+  long form does. Indented under it are its `field`s and `info`s.
+- `key` marks the content that matters most, which the card draws when there is too much to draw it all.
 - An action inside a list is done to one item (*Open*, *Remove*). An action on the card is done to the element as
   a whole (*Add job*, *Export*). Either can start a link.
 - Content and actions are drawn in the order they are written, so a form reads top to bottom as its fields and
@@ -228,6 +237,45 @@ panel jobs "Jobs" @ 1,0
     action open "Open job"
     empty: No jobs match the search.
   action add "New job"
+```
+
+### What a card shows
+
+With the map's `content` at `key`, the default, a card draws:
+
+- the items marked `key`, if any of its content is marked;
+- otherwise, all of its content if it has five items or fewer, and its first four items if it has more;
+- one summary row in place of everything it leaves out, counting what is left out: *+7 more fields*, *+5 fields,
+  2 infos*.
+
+A list or a group counts as one item. A group is drawn as one row, with its label and how many fields and infos it
+holds (*Postal address · 5 fields*), unless it is marked `key`, when its contents are drawn under it, or one of its
+contents is marked `key`, when that is drawn under it and the rest are counted. A list's columns follow the same
+rule as a card's content, counting only the list's fields and infos. Actions are always drawn, as are outcomes,
+whatever is left out around them.
+
+With `content: all` every card draws everything, and with `content: hidden` none draws any content. Either way, a
+card's details list all of its content, its requirement count covers all of it, and every item keeps its address.
+
+For example, a long application form, of which the card draws the two key fields, the group holding the CV, and
+one row for the rest:
+
+```
+form application "Job application" @ 1,0
+  group about "About you"
+    field name "Full name" required
+    field email "Email address" email required
+    field phone "Phone" text
+    field address "Postal address" long-text
+  group experience "Experience"
+    field role "Current role"
+    field employer "Current employer"
+    field cv "CV" file required key
+  field cover "Cover letter" long-text key
+  field salary "Salary expectation" money
+  field start "Earliest start date" date
+  field consent "Privacy consent" toggle required key
+  action submit "Submit application"
 ```
 
 ### References
@@ -318,10 +366,11 @@ makes its row taller rather than wider. The renderer chooses the sizes in pixels
 - A UI element is a card with a small, generic sketch of its kind (form fields and a button for a form, an
   envelope header for an email, an icon and lines for a message), its name, and its kind. The sketch says what
   kind of element it is, not how it looks, and is the same for every element of that kind.
-- Below the name, with `content: shown`, are its content and, with `actions: rows`, its actions, as rows in the
-  order they are written. A field shows a small input with its label, marked when required. An info shows its
-  label. A list shows its label and a small table, grid or list sign, with its items' content and actions
-  indented beneath it.
+- Below the name are the content it draws ([What a card shows](#what-a-card-shows)) and, with `actions: rows`,
+  its actions, as rows in the order they are written. A field shows a small input with its label, marked when
+  required. An info shows its label. A list shows its label and a small table, grid or list sign, with its items'
+  content and actions indented beneath it. A group shows its label and how much it holds. A summary row is
+  quieter than the rest.
 - A process is a compact dark node with its name, and its outcomes as rows when they are drawn as rows.
 - An actor is a figure with its name.
 - A card with requirements shows how many it has, counting those on its content, actions and outcomes.
@@ -358,7 +407,7 @@ Every card, and everything on it, has an address, so that a mockup, a document o
 | Address | Names |
 | --- | --- |
 | `<map>/<card>` | A card: `newsletter-signup/signup`. |
-| `<map>/<card>.<item>` | A field, info, list, action or outcome on the card, including one inside a list: `newsletter-signup/signup.email`, `newsletter-signup/signup.subscribe`. |
+| `<map>/<card>.<item>` | A field, info, list, group, action or outcome on the card, including one inside a list or group: `newsletter-signup/signup.email`, `newsletter-signup/signup.subscribe`. |
 | `<map>/<card>#<n>`, `<map>/<card>.<item>#<n>` | A requirement, by position or by its id in place of `<n>`: `newsletter-signup/validate#2`. |
 
 Renaming a card's name or an item's label keeps its address. Changing an id changes the address, so an id **must
@@ -372,7 +421,7 @@ An interaction map **must** have:
 - unique card ids in the map, and unique ids for everything on each card;
 - a known kind on every card; content and `action` only on UI elements, and `outcome` only on processes;
 - a known type on every field and info, and a known form on every list; only `field`, `info`, `action`, `req` and
-  `empty` inside a list;
+  `empty` inside a list, and only `field`, `info` and `req` inside a group;
 - a lane on every card when the map has lanes, naming a declared lane, and none when it has none;
 - no two cards in the same place ([Placement](#placement));
 - every link naming cards, actions and outcomes that exist, with `->` or `~>`;
@@ -387,7 +436,7 @@ These are reported, since each is usually a gap in the map:
 - a process with no link leaving it, or a process that only links to processes and never reaches a UI element;
 - a link from an actor to anything but a UI element (a person reaches a process only through something they use);
 - a delivery (`~>`) that doesn't reach an `email`, `sms` or `notification`;
-- a `form` with no field, or a list with nothing inside it;
+- a `form` with no field, or a list or group with nothing inside it;
 - a card the renderer had to place.
 
 ## Grammar
@@ -395,7 +444,7 @@ These are reported, since each is usually a gap in the map:
 ```
 map         = map-decl { lane-decl | card-decl | link } ;
 map-decl    = "map" id name NL { INDENT map-prop NL } ;
-map-prop    = "intro:" text | "actions:" ( "rows" | "labels" ) | "content:" ( "shown" | "hidden" ) ;
+map-prop    = "intro:" text | "actions:" ( "rows" | "labels" ) | "content:" ( "key" | "all" | "hidden" ) ;
 lane-decl   = "lane" id name NL ;
 card-decl   = kind id name [ "@" coord "," coord ] [ "in" id ] NL { INDENT card-prop } ;
 card-prop   = "desc:" text NL
@@ -403,11 +452,12 @@ card-prop   = "desc:" text NL
             | "refs:" reference { reference } NL
             | "mockup:" reference { reference } NL
             | field | info | action
-            | "list" id label [ "table" | "gallery" | "list" ] NL
+            | "list" id label [ "table" | "gallery" | "list" ] [ "key" ] NL
                 { INDENT INDENT ( field | info | action | req-line | "empty:" text NL ) }
+            | "group" id label [ "key" ] NL { INDENT INDENT ( field | info | req-line ) }
             | "outcome" id label [ tone ] NL { INDENT INDENT req-line } ;
-field       = "field" id label [ field-type ] [ "required" ] NL { INDENT req-line } ;
-info        = "info" id label [ info-type ] NL { INDENT req-line } ;
+field       = "field" id label [ field-type ] [ "required" ] [ "key" ] NL { INDENT req-line } ;
+info        = "info" id label [ info-type ] [ "key" ] NL { INDENT req-line } ;
 action      = "action" id label NL { INDENT req-line } ;
 req-line    = "req" [ id ] ":" text NL ;
 link        = endpoint ( "->" | "~>" ) id [ ":" text ] [ tone ] NL ;
