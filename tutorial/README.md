@@ -74,7 +74,7 @@ The marketplace also lists `kheel-analysis` (requirements analysis); you don't n
 > Install `kheel-mockup` from one marketplace only. The kheel-mockups repository is a marketplace of its own as
 > well (`kheel-mockup@kheel-mockup`); installing from both makes every skill appear twice.
 
-The plugin brings five skills:
+The plugin brings these skills:
 
 | Skill | Use it to |
 | --- | --- |
@@ -83,6 +83,8 @@ The plugin brings five skills:
 | `mockup-explore` | see options for one design decision side by side, and pick one |
 | `mockup-create` | create or revise a mockup (a page, a section or a dialog) from the design system |
 | `mockup-publish` | publish mockups as a private claude.ai page you can share |
+| `mockup-sitemap` | draw the application's pages as one interactive sitemap |
+| `mockup-map`, `mockup-map-image`, `mockup-map-publish` | map how people move through a flow, and draw or publish the maps ([their own tutorial](maps.md)) |
 
 You don't call them by name: ask for what you want ("set up mockups", "show me options", "mock up a screen",
 "publish the mockups") and Claude picks the skill. You can name one if you want to be sure.
@@ -97,7 +99,7 @@ You don't call them by name: ask for what you want ("set up mockups", "show me o
 
    > Which mockup skills do you have?
 
-   Claude should list the five skills above. If it doesn't, check the plugin is installed (step 2) and start a new
+   Claude should list the skills above. If it doesn't, check the plugin is installed (step 2) and start a new
    session.
 
 **Seeing your mockups from the cloud.** A cloud session runs on a machine of its own, so you can't open a local
@@ -460,6 +462,9 @@ re-staged after the design system changes) and updates the same link. Commit and
 
 ## What's next
 
+- **Map the flows between screens.** [Interaction maps](maps.md) show how people move through a flow (forms,
+  messages, emails and the processes between them, with every failure and way out), using Shelf's sign-in and
+  registration as the example.
 - **Mock up your own product.** Delete `mockups/examples/` once you've learnt from it, and start from your own
   screens: describe them, paste a specification, or attach a sketch.
 - **Make the design system yours.** Ask Claude to change the tokens to your brand's colours and type; every

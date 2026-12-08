@@ -103,6 +103,8 @@ kheel-mockups/
 [tutorial/](tutorial/README.md) walks through the skills in a Claude Code session in the cloud: adding the plugin,
 setting up a project space, comparing options, creating and publishing mockups, and adding a component of your
 own, with screenshots of each step.
+[tutorial/maps.md](tutorial/maps.md) does the same for interaction maps: mapping sign-in and registration, closing
+the gaps, splitting out a sub-flow, comparing options, and drawing and publishing the maps.
 
 ## Trying it without an agent
 

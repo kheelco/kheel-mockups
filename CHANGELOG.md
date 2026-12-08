@@ -19,6 +19,9 @@ Each release of kheel-mockups, newest first. The release workflow uses a version
   - `mockup-map-publish` turns one or more maps into one self-contained interactive page, published as a private
     artifact or kept as a file: click a card for everything on it, its requirements and where it leads.
   - `mockup-map-image` draws maps as SVG, or PNG, images.
+- **A tutorial for interaction maps.** `tutorial/maps.md` maps signing in and registering for the tutorial's Shelf
+  app: finding and closing gaps, splitting password reset into a sub-map, comparing two ways of registering, and
+  drawing and publishing the maps, with pictures of each step.
 
 ## 0.18.0
 
