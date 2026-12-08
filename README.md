@@ -49,6 +49,22 @@ kheel-mockups/
 │           │   │   └── sitemap.html     # the sitemap template: data and presentation
 │           │   └── scripts/
 │           │       └── sitemap-check.mjs  # checks a sitemap's data
+│           ├── mockup-map/
+│           │   ├── SKILL.md      # writing interaction maps: UI elements, processes and their outcomes
+│           │   ├── assets/
+│           │   │   └── interaction-map.js  # the renderer: parse, check, write back, draw (copied into the two below)
+│           │   └── scripts/
+│           │       └── map-check.mjs   # checks the maps in Markdown files
+│           ├── mockup-map-publish/
+│           │   ├── SKILL.md
+│           │   ├── assets/interaction-map.js
+│           │   └── scripts/
+│           │       └── map-page.mjs    # builds one interactive page of one or more maps
+│           ├── mockup-map-image/
+│           │   ├── SKILL.md
+│           │   ├── assets/interaction-map.js
+│           │   └── scripts/
+│           │       └── map-image.mjs   # draws maps as SVG or PNG
 │           └── mockup-publish/
 │               ├── SKILL.md
 │               └── scripts/
@@ -77,6 +93,9 @@ kheel-mockups/
 | `mockup-init-jui` | Initialises a project space with a design system of the standard [JUI](https://github.com/juiproject/jui-stack) (`jui-ui`) controls, components and fragments, and its formatted text editor (`jui-text`), styled with JUI's tokens, each with an implementation mapping to its JUI class. |
 | `mockup-explore` | Shows options for one design decision as a page of variants drawn in place in the product, for the user to compare and pick, then applies the pick (extensions for components the project doesn't own). |
 | `mockup-sitemap` | Draws the application's pages as one interactive sitemap kept in the project space: grouped as people reach them, with each page's status, who can reach it, what it serves, its mockups and the pages it links to, drawn on choosing it. |
+| `mockup-map` | Writes an interaction map of a flow as a block in Markdown: the UI elements a person uses (forms, pages, messages, emails), the processes between them and the branches each takes when it succeeds or fails, with each element's key content and requirements. Looks for missing flows, and offers maps of alternatives as options. |
+| `mockup-map-publish` | Publishes one or more interaction maps as one self-contained interactive page (a private claude.ai artifact or an HTML file): click a card for its content, requirements and links. |
+| `mockup-map-image` | Draws interaction maps as SVG or PNG images, as Mermaid and PlantUML do. |
 | `mockup-publish` | Publishes chosen mockup folders, with the files they need from elsewhere, as a private claude.ai artifact (or updates one), staging the viewer with the design system packed into a single `_bundle.json` so it fits the host's file limit. |
 
 ## Tutorial
@@ -149,7 +168,7 @@ build them, then upload each one as a skill in the app's settings (**Settings �
 
 ```
 ./scripts/package-skills.sh
-# → dist/mockup-init.zip, dist/mockup-init-jui.zip, dist/mockup-create.zip, dist/mockup-explore.zip, dist/mockup-sitemap.zip, dist/mockup-publish.zip
+# → dist/mockup-init.zip, dist/mockup-init-jui.zip, dist/mockup-create.zip, dist/mockup-explore.zip, dist/mockup-sitemap.zip, dist/mockup-map.zip, dist/mockup-map-publish.zip, dist/mockup-map-image.zip, dist/mockup-publish.zip
 ```
 
 Each zip holds a single skill folder with its `SKILL.md` at the top, which is the shape the upload expects.

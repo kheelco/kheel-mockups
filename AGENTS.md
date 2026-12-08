@@ -22,6 +22,12 @@ Guidance for agents and people working **on** this repository.
   specification usually changes something here too. `_guide.md` restates the mockup format for people and agents
   in a project space; keep it in step with `specs/mockups.md`.
 
+- `plugins/kheel-mockup/skills/mockup-map/assets/interaction-map.js` — the interaction-map renderer, the reference
+  implementation of [specs/interaction-maps.md](specs/interaction-maps.md). Edit it there only, then run
+  `./scripts/sync-map.sh` to copy it into `mockup-map-publish` and `mockup-map-image`; `package-skills.sh` refuses to
+  package if the copies differ. Check it with `node plugins/kheel-mockup/skills/mockup-map/scripts/map-check.mjs
+  specs/interaction-maps.md` and by drawing the examples with `mockup-map-image`.
+
 - `extensions/vscode/` — the VS Code previewer ([specs/previewing.md](specs/previewing.md)). It is not a skill, so
   the rules for skills don't apply to it, but it carries its own copy of `LICENSE.md`. It holds no copy of the
   viewer: it serves a project space and shows that project space's `design-system/index.html`, so a change to the

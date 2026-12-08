@@ -19,6 +19,13 @@ for dir in "$skills"/*/assets/viewer; do
     echo "✗ $(basename "$(dirname "$(dirname "$dir")")"): viewer differs from mockup-init's — run scripts/sync-viewer.sh" >&2; status=1
   fi
 done
+# Every skill that carries the interaction-map renderer must carry the same one (scripts/sync-map.sh copies it).
+renderer="$skills/mockup-map/assets/interaction-map.js"
+for file in "$skills"/*/assets/interaction-map.js; do
+  if ! cmp -s "$renderer" "$file"; then
+    echo "✗ $(basename "$(dirname "$(dirname "$file")")"): interaction-map.js differs from mockup-map's — run scripts/sync-map.sh" >&2; status=1
+  fi
+done
 # Every skill carries the repository's licence, since each is installed and redistributed on its own.
 for dir in "$skills"/*/; do
   if ! cmp -s "$root/LICENSE.md" "$dir/LICENSE.md"; then

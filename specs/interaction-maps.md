@@ -453,8 +453,10 @@ The data is JSON, shaped like the block:
 ```
 
 - Cards, items, lanes and links keep the order they are written in, and the block is written back in that order.
-- A list's and a group's contents are in its `items`; a list's `empty` text is a property of the list.
-- `at` is absent for a card the renderer places. `arrow` is `step` for `->` and `delivery` for `~>`.
+- Item properties: a field has `fieldType` and `required`; an info has `infoType`; a list has `form` (`table`,
+  `gallery` or `list`), `empty` and its contents in `items`; a group has its contents in `items`; an outcome has
+  `tone`. Every content item has `key`. A type or form left out of the block is its default in the data.
+- `at` is `null` for a card the renderer places. `arrow` is `step` for `->` and `delivery` for `~>`.
 - Requirements are numbered by their position in `reqs`, so moving one changes the address of those after it
   unless it has an id.
 
