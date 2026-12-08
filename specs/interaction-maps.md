@@ -333,9 +333,10 @@ Lines are routed by the renderer. The author never places them.
 
 - Lines run horizontally and vertically, with rounded corners, and through the gutters between cells, so they
   never cross a card.
-- A line leaves from its port's row when it has one, otherwise from the side of the card facing where it goes, and
-  arrives at the side of the target facing where it came from. A line going back (to an earlier column) runs in
-  the gutters above or below the cards between.
+- A line leaves from the side of its card facing where it goes: the right side for a card in a later column or the
+  same column, the left side for a card in an earlier column. A line from a port leaves from that side of the port's
+  row. It arrives at the side of the target facing where it came from. A line going back (to an earlier column)
+  runs in the gutters above or below the cards between.
 - Lines from one port share their first stretch and then fork.
 - Lines are styled by what they are: a step is solid, a delivery is dashed, a success is green and a failure red.
   A line ends in an arrow.
