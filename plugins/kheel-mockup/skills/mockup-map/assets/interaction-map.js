@@ -588,9 +588,16 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
 
   /* ------------------------------------------------------------------ Markdown */
 
+  // A fence that is never closed runs to the end of the file, as in CommonMark.
   function blocks(markdown) {
-    const out = [], re = /^(\s*)(`{3,}|~{3,})[ \t]*interaction-map[ \t]*\n([\s\S]*?)\n\1\2[ \t]*$/gm;
-    let m; while ((m = re.exec(String(markdown).replace(/\r\n?/g, '\n')))) out.push(m[3].split('\n').map(l => l.startsWith(m[1]) ? l.slice(m[1].length) : l).join('\n'));
+    const out = [], lines = String(markdown).replace(/\r\n?/g, '\n').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^([ \t]*)(`{3,}|~{3,})[ \t]*interaction-map[ \t]*$/);
+      if (!m) continue;
+      const body = []; let j = i + 1;
+      while (j < lines.length && !new RegExp(`^[ \\t]*${m[2][0]}{${m[2].length},}[ \\t]*$`).test(lines[j])) { body.push(lines[j].startsWith(m[1]) ? lines[j].slice(m[1].length) : lines[j]); j++; }
+      out.push(body.join('\n')); i = j;
+    }
     return out;
   }
 

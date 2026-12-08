@@ -38,6 +38,7 @@ for (const file of args) {
     console.log(`✓ ${relative(process.cwd(), path)}`);
   }
 }
+if (!only && !drawn.length && !failed) { console.error(`✗ no interaction maps in ${args.join(', ')}`); failed++; }
 if (only && !drawn.length && !failed) { console.error(`✗ no map "${only}" in ${args.join(', ')}`); failed++; }
 
 if (png && drawn.length) {
