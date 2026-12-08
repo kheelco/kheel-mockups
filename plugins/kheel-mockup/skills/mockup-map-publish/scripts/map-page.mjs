@@ -88,6 +88,7 @@ ${maps.length > 1 ? `<nav>${maps.map(x => `<a href="#${esc(x.id)}" data-id="${es
 <script>
 (function () {
   var MAPS = ${safe(data)};
+  var FLOWS = InteractionMap.checkFlows(MAPS.map(function (x) { return InteractionMap.parse(x.text).map; }));
   var canvas = document.getElementById('canvas'), src = document.getElementById('src'), toggle = document.getElementById('toggle');
   var view = null;
   function show() {
@@ -99,7 +100,10 @@ ${maps.length > 1 ? `<nav>${maps.map(x => `<a href="#${esc(x.id)}" data-id="${es
     document.getElementById('intro').textContent = parsed.map && parsed.map.intro || '';
     document.querySelectorAll('nav a').forEach(function (a) { if (a.dataset.id === m.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     canvas.innerHTML = '';
-    view = InteractionMap.mount(canvas, m.text, { theme: ${JSON.stringify(theme)}, id: 'imap-' + m.id, checks: true });
+    var mine = function (msg) { return msg.indexOf(m.id + ': ') === 0; };
+    var more = { errors: FLOWS.errors.filter(mine), warnings: FLOWS.warnings.filter(mine) };
+    view = InteractionMap.mount(canvas, m.text, { theme: ${JSON.stringify(theme)}, id: 'imap-' + m.id, checks: true, more: more,
+      mapLink: function (id) { return MAPS.some(function (x) { return x.id === id; }) ? '#' + id : null; } });
   }
   toggle.addEventListener('click', function () { src.hidden = !src.hidden; toggle.textContent = src.hidden ? 'Show text' : 'Hide text'; });
   window.addEventListener('hashchange', show);

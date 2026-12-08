@@ -5,11 +5,14 @@
  *   parse(text)              → { map, errors, warnings }   the block as data (null map if it can't be read)
  *   toText(map)              → string                      the data written back as a block, in canonical form
  *   check(map)               → { errors, warnings }        the checks a map must pass and the gaps it reports
+ *   checkFlows([map, …])     → { errors, warnings }        flow cards checked against the maps they stand for
  *   render(map, options)     → string                      the canvas as a self-contained SVG
  *   mount(element, input, options)                         an interactive canvas with card details
  *   blocks(markdown)         → [string]                    the interaction-map blocks in a Markdown file
  *
  * render options: { theme: 'light' | 'dark' | 'auto', id: 'prefix-for-ids' }
+ * mount options: render's, plus { checks: false, onSelect(id), mapLink(mapId, reference) → href | null,
+ *                more: { errors, warnings } }   (mapLink makes a flow card's map a link in its details)
  * Keep this file the same in every copy; it is the reference renderer for the interaction-map format.
  */
 (function (root, factory) {
@@ -18,9 +21,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   const UI = ['page', 'panel', 'form', 'dialog', 'message', 'email', 'sms', 'notification'];
-  const KINDS = [...UI, 'process', 'actor'];
+  const KINDS = [...UI, 'process', 'flow', 'actor'];
   const FIELD_TYPES = ['text', 'long-text', 'email', 'password', 'number', 'money', 'date', 'time', 'choice', 'multi-choice', 'toggle', 'file', 'search'];
   const INFO_TYPES = ['text', 'number', 'money', 'date', 'time', 'status', 'image', 'link'];
   const LIST_FORMS = ['table', 'gallery', 'list'];
@@ -72,7 +75,8 @@
         if ((m = t.match(RE.lane))) { map.lanes.push({ id: m[1], name: unquote(m[2]) }); return; }
         if ((m = t.match(RE.card))) {
           card = { kind: m[1], id: m[2], name: unquote(m[3]), at: m[4] != null ? { column: +m[4], row: +m[5] } : null, lane: m[6] || null,
-            desc: null, reqs: [], refs: [], mockups: [], source: null, items: [], line: ln };
+            desc: null, reqs: [], refs: [], mockups: [], source: null, entry: false, exit: null, items: [], line: ln };
+          if (m[1] === 'flow') card.target = null;
           map.cards.push(card); return;
         }
         if ((m = t.match(RE.link))) { map.links.push({ from: m[1], port: m[2] || null, arrow: m[3] === '~>' ? 'delivery' : 'step', to: m[4], label: m[5] || null, tone: m[6] || null, line: ln }); return; }
@@ -133,6 +137,9 @@
       else if ((m = t.match(/^refs:\s*(.*)$/))) card.refs = tokens(m[1]);
       else if ((m = t.match(/^mockup:\s*(.*)$/))) card.mockups = tokens(m[1]);
       else if ((m = t.match(/^source:\s*(.+)$/))) card.source = m[1].trim();
+      else if ((m = t.match(/^map:\s*(.+)$/))) { if (card.kind !== 'flow') err(`map: belongs on a flow card, not a ${card.kind}.`); else card.target = m[1].trim(); }
+      else if (t === 'entry') { if (card.kind === 'actor') err('an actor can\'t be an entry.'); else card.entry = true; }
+      else if ((m = t.match(new RegExp(`^exit\\s+(${ID})\\s*$`)))) { if (card.kind === 'actor') err('an actor can\'t be an exit.'); else card.exit = m[1]; }
       else if ((m = t.match(RE.content))) {
         if (!ui) { err(`content belongs on a UI element, not a ${card.kind}.`); return; }
         const o = content(m); if (o) { card.items.push(o); item = { o, ind }; }
@@ -142,7 +149,7 @@
         const o = make({ type: 'action', id: m[1], label: unquote(m[2]), reqs: [] }); if (o) { card.items.push(o); item = { o, ind }; }
       }
       else if ((m = t.match(RE.outcome))) {
-        if (card.kind !== 'process') { err(`an outcome belongs on a process, not a ${card.kind}.`); return; }
+        if (card.kind !== 'process' && card.kind !== 'flow') { err(`an outcome belongs on a process or a flow, not a ${card.kind}.`); return; }
         const o = make({ type: 'outcome', id: m[1], label: unquote(m[2]), tone: m[3] || null, reqs: [] }); if (o) { card.items.push(o); item = { o, ind }; }
       }
       else err(`not a card property: "${t}"`);
@@ -184,6 +191,9 @@
       if (c.refs && c.refs.length) out.push(`  refs: ${c.refs.join(' ')}`);
       if (c.mockups && c.mockups.length) out.push(`  mockup: ${c.mockups.join(' ')}`);
       if (c.source) out.push(`  source: ${c.source}`);
+      if (c.target) out.push(`  map: ${c.target}`);
+      if (c.entry) out.push('  entry');
+      if (c.exit) out.push(`  exit ${c.exit}`);
       c.items.forEach(x => item(x, '  '));
     });
     if (map.links.length) {
@@ -204,7 +214,8 @@
       if (hasLanes && !c.lane) errors.push(`${lineOf(c)}${c.id} needs a lane ("in …").`);
       if (c.lane && !map.lanes.some(l => l.id === c.lane)) errors.push(`${lineOf(c)}lane "${c.lane}" isn't declared.`);
       if (!hasLanes && c.lane) errors.push(`${lineOf(c)}the map has no lanes.`);
-      [...c.refs, ...c.mockups, ...(c.source ? [c.source] : [])].forEach(r => { if (!RE.reference.test(r)) errors.push(`${lineOf(c)}"${r}" isn't a reference.`); });
+      [...c.refs, ...c.mockups, ...(c.source ? [c.source] : []), ...(c.target ? [c.target] : [])].forEach(r => { if (!RE.reference.test(r)) errors.push(`${lineOf(c)}"${r}" isn't a reference.`); });
+      if (c.kind === 'flow' && !c.target) errors.push(`${lineOf(c)}flow ${c.id} needs the map it stands for ("map: <map-id>").`);
     });
     const links = [];
     map.links.forEach(l => {
@@ -225,7 +236,7 @@
       allItems(c).filter(isPort).forEach(p => { if (!out.some(l => l.p === p)) warnings.push(`${c.id}.${p.id} starts no link.`); });
       if (c.kind === 'process' && !out.length) warnings.push(`process ${c.id} leads nowhere.`);
       if (c.kind === 'process' && out.length && out.every(l => l.b.kind === 'process')) warnings.push(`process ${c.id} never reaches a UI element.`);
-      if (c.kind === 'actor') out.forEach(l => { if (!UI.includes(l.b.kind)) warnings.push(`actor ${c.id} should reach a UI element, not ${l.b.id}.`); });
+      if (c.kind === 'actor') out.forEach(l => { if (!UI.includes(l.b.kind) && l.b.kind !== 'flow') warnings.push(`actor ${c.id} should reach a UI element, not ${l.b.id}.`); });
       if (c.kind === 'form' && !allItems(c).some(x => x.type === 'field')) warnings.push(`form ${c.id} has no field.`);
       c.items.forEach(x => { if (x.items && !x.items.length) warnings.push(`${x.type} ${c.id}.${x.id} has nothing inside it.`); });
     });
@@ -258,6 +269,39 @@
   }
 
   function check(map) { const r = resolve(map); return { errors: r.errors, warnings: r.warnings }; }
+
+  // The map id a flow card's map: names, when it is one this tool can look up: a bare map id, or file:<path>#<id>.
+  function flowTarget(ref) {
+    if (!ref) return null;
+    let m;
+    if ((m = ref.match(/^file:[^#]*#([a-z][a-z0-9-]*)$/))) return m[1];
+    if (/^[a-z][a-z0-9-]*$/.test(ref)) return ref;
+    return null;
+  }
+  // Checks the flow cards of several maps against the maps they stand for: each outcome of a flow card is one of
+  // its map's exits, and each exit is an outcome. Messages start with the map holding the flow card.
+  function checkFlows(maps) {
+    const errors = [], warnings = [], byId = {};
+    maps.filter(Boolean).forEach(m => { byId[m.map] = m; });
+    const targets = m => m.cards.filter(c => c.kind === 'flow').map(c => flowTarget(c.target)).filter(Boolean);
+    maps.filter(Boolean).forEach(m => m.cards.filter(c => c.kind === 'flow').forEach(c => {
+      const id = flowTarget(c.target);
+      if (!id) return;                       // an id in another system: not ours to check
+      const sub = byId[id];
+      if (!sub) { warnings.push(`${m.map}: flow ${c.id} stands for map "${id}", which isn't among the maps checked.`); return; }
+      const exits = [...new Set(sub.cards.filter(k => k.exit).map(k => k.exit))];
+      const outs = c.items.filter(x => x.type === 'outcome').map(x => x.id);
+      outs.forEach(o => { if (!exits.includes(o)) errors.push(`${m.map}: flow ${c.id} has outcome "${o}", but map ${id} has no exit "${o}".`); });
+      exits.forEach(e => { if (!outs.includes(e)) warnings.push(`${m.map}: map ${id} has exit "${e}", which flow ${c.id} has no outcome for.`); });
+    }));
+    // maps that stand for each other in a loop are allowed (sign-in and reset lead to each other), but reported
+    const seen = new Set();
+    maps.filter(Boolean).forEach(m => {
+      const walk = (id, path) => { if (path.includes(id)) { const loop = path.slice(path.indexOf(id)).concat(id).join(' → '); if (!seen.has(loop)) { seen.add(loop); if (id === m.map) warnings.push(`${m.map}: its flow cards lead back to it (${loop}).`); } return; } const n = byId[id]; if (n) targets(n).forEach(t => walk(t, path.concat(id))); };
+      targets(m).forEach(t => walk(t, [m.map]));
+    });
+    return { errors, warnings };
+  }
 
   /* ------------------------------------------------------------------ what a card shows */
 
@@ -361,6 +405,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     else if (k === 'page') s += `<rect class="c-card" x="${cx - 40}" y="${y + 7}" width="80" height="27" rx="3"/><rect class="c-bar" x="${cx - 40}" y="${y + 7}" width="80" height="6"/><rect class="c-bar" x="${cx - 34}" y="${y + 17}" width="14" height="13" rx="2"/><rect class="c-bar" x="${cx - 16}" y="${y + 18}" width="48" height="4" rx="2"/><rect class="c-bar" x="${cx - 16}" y="${y + 25}" width="36" height="4" rx="2"/>`;
     else if (k === 'dialog') s += `<rect class="c-bar" x="${cx - 44}" y="${y + 6}" width="88" height="30" rx="3" opacity=".55"/><rect class="c-card" x="${cx - 28}" y="${y + 10}" width="56" height="22" rx="3"/><rect class="c-acc" x="${cx + 4}" y="${y + 24}" width="18" height="5" rx="2"/>`;
     else if (k === 'panel') s += `<rect class="c-card" x="${cx - 40}" y="${y + 7}" width="80" height="27" rx="3"/><rect class="c-bar" x="${cx - 34}" y="${y + 13}" width="40" height="4" rx="2"/><rect class="c-bar" x="${cx - 34}" y="${y + 21}" width="68" height="4" rx="2"/><rect class="c-bar" x="${cx - 34}" y="${y + 28}" width="52" height="3" rx="1.5"/>`;
+    else if (k === 'flow') { s += `<rect class="c-card" x="${cx - 36}" y="${y + 13}" width="44" height="20" rx="3"/><rect class="c-card" x="${cx - 32}" y="${y + 10}" width="44" height="20" rx="3"/><rect class="c-card" x="${cx - 28}" y="${y + 7}" width="44" height="20" rx="3"/><path class="c-env" d="M${cx + 24},${y + 26} l12,-12 m-8,0 h8 v8"/>`; }
     else if (k === 'notification') s += `<rect class="c-card" x="${cx - 40}" y="${y + 10}" width="80" height="20" rx="10"/><circle class="c-acc" cx="${cx - 29}" cy="${y + 20}" r="5"/><rect class="c-bar" x="${cx - 20}" y="${y + 17}" width="48" height="5" rx="2"/>`;
     else s += `<circle class="${tone === 'success' ? 'c-ok' : tone === 'failure' ? 'c-bad' : 'c-acc'}" cx="${cx - 30}" cy="${y + 20}" r="8"/><rect class="c-bar" x="${cx - 16}" y="${y + 14}" width="52" height="5" rx="2"/><rect class="c-bar" x="${cx - 16}" y="${y + 23}" width="38" height="4" rx="2"/>`;
     return s;
@@ -468,12 +513,15 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     } else {
       const into = links.filter(l => l.b === c && l.kind !== 'step' && l.kind !== 'deliv').map(l => l.kind);
       const tone = into.length && into.every(k => k === into[0]) ? into[0] : null;
-      g = `<rect class="c-card" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" rx="10"/>${sketch(v, tone)}<text class="c-name" x="${v.x + 12}" y="${v.y + 60}">${esc(trunc(c.name, 22))}</text><text class="c-kind" x="${v.x + 12}" y="${v.y + 76}">${c.kind}</text>`;
+      const stack = c.kind === 'flow' ? `<rect class="c-card" x="${v.x + 6}" y="${v.y + 6}" width="${v.w}" height="${v.h}" rx="10"/><rect class="c-card" x="${v.x + 3}" y="${v.y + 3}" width="${v.w}" height="${v.h}" rx="10"/>` : '';
+      const kindText = c.kind === 'flow' ? `map · ${trunc(c.target || '?', 18)}` : c.kind;
+      g = `${stack}<rect class="c-card" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" rx="10"/>${sketch(v, tone)}<text class="c-name" x="${v.x + 12}" y="${v.y + 60}">${esc(trunc(c.name, 22))}</text><text class="c-kind" x="${v.x + 12}" y="${v.y + 76}">${esc(kindText)}</text>`;
       if (reqN) g += `<rect class="c-req" x="${v.x + v.w - 40}" y="${v.y + 66}" width="28" height="15" rx="7.5"/><text class="c-reqt" x="${v.x + v.w - 26}" y="${v.y + 77}" text-anchor="middle">R${reqN}</text>`;
       v.rows.forEach(({ it, depth, y, count }) => {
         const ry = v.rowsTop + y, ix = v.x + 10 + depth * 12;
         if (it.type === 'summary') { g += `<text class="c-sum" x="${ix + 2}" y="${ry + 12}">${esc(trunc(it.label, 26))}</text>`; return; }
         if (it.type === 'action') { g += `<rect class="c-row" x="${ix - 4}" y="${ry}" width="${v.x + v.w - 6 - (ix - 4)}" height="${ROWH - 4}" rx="5"/><text class="c-rowt" x="${ix + 4}" y="${ry + 14}">${esc(trunc(it.label, 24 - depth * 2))}</text>`; return; }
+        if (it.type === 'outcome') { const dot = it.tone === 'success' ? 'c-ok' : it.tone === 'failure' ? 'c-bad' : ''; g += `<rect class="c-row" x="${ix - 4}" y="${ry}" width="${v.x + v.w - 6 - (ix - 4)}" height="${ROWH - 4}" rx="5"/>${dot ? `<circle class="${dot}" cx="${ix + 7}" cy="${ry + 10}" r="4"/>` : ''}<text class="c-rowt" x="${ix + (dot ? 17 : 4)}" y="${ry + 14}">${esc(trunc(it.label, 22 - depth * 2))}</text>`; return; }
         const type = it.type === 'field' ? it.fieldType : it.type === 'info' ? it.infoType : null;
         const right = it.type === 'group' ? count : type && type !== 'text' ? type : '';
         const room = Math.floor((v.w - 30 - depth * 12 - (right ? right.length * 5.6 + 8 : 0) - (it.required ? 10 : 0)) / 6.7);
@@ -487,6 +535,8 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
       if (ls.some(l => l.vb.col >= v.col)) g += `<circle class="c-port" cx="${v.x + v.w}" cy="${cy}" r="3.5"/>`;
       if (ls.some(l => l.vb.col < v.col)) g += `<circle class="c-port" cx="${v.x}" cy="${cy}" r="3.5"/>`;
     });
+    const badge = (text, x) => { const w = Math.round(text.length * 5.6 + 14); return `<rect class="c-req" x="${x}" y="${v.y - 8}" width="${w}" height="15" rx="7.5"/><text class="c-reqt" x="${x + w / 2}" y="${v.y + 3}" text-anchor="middle">${esc(text)}</text>`; };
+    if (c.kind !== 'actor') { let bx = v.x + 10; if (c.entry) { g += badge('entry', bx); bx += 50; } if (c.exit) g += badge('exit · ' + trunc(c.exit, 16), bx); }
     return `<g class="n" data-n="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.name)}"><title>${esc(c.name)}</title>${g}</g>`;
   }
 
@@ -530,7 +580,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
 @media(prefers-color-scheme:dark){.imap{--imap-ink:#E8EDF4}.imap .imap-canvas{border-color:#2E3A4A;background:#11161E}.imap .imap-det,.imap .imap-chk{background:#151C25}.imap p,.imap ol,.imap ul{color:#B5BFCD}.imap h3,.imap .k,.imap .addr{color:#8794A6}}
 @media(prefers-reduced-motion:reduce){.imap .n,.imap .l{transition:none}}`;
 
-  function details(map, R, id) {
+  function details(map, R, id, opts = {}) {
     const c = R.byId[id];
     if (!c) return '<h3>Details</h3><p class="k">Choose a card to see its details.</p>';
     const out = R.links.filter(l => l.a === c), inn = R.links.filter(l => l.b === c);
@@ -541,8 +591,11 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     const item = x => `<div class="part"><b>${name[x.type]}: ${esc(x.label)}</b>${notes(x)} <span class="addr">.${esc(x.id)}</span>${reqs(x.reqs)}${x.items && x.items.length ? `<ul>${x.items.map(k => `<li>${name[k.type]}: ${esc(k.label)}${notes(k)} <span class="addr">.${esc(k.id)}</span>${reqs(k.reqs)}</li>`).join('')}</ul>` : ''}${x.empty ? `<p>When empty: ${esc(x.empty)}</p>` : ''}</div>`;
     const lane = c.lane ? ' · ' + esc((map.lanes.find(l => l.id === c.lane) || {}).name || c.lane) : '';
     const refs = (label, list) => list && list.length ? `<div class="part"><b>${label}</b> ${list.map(esc).join(', ')}</div>` : '';
-    return `<h3>Details</h3><h4>${esc(c.name)}</h4><div class="k">${c.kind === 'process' || c.kind === 'actor' ? c.kind : 'UI element · ' + c.kind}${lane} · <span class="addr">${esc(map.map)}/${esc(c.id)}</span></div>
-      ${c.desc ? `<p>${esc(c.desc)}</p>` : ''}${c.reqs.length ? `<div class="part"><b>Requirements</b>${reqs(c.reqs)}</div>` : ''}
+    const href = c.kind === 'flow' && opts.mapLink ? opts.mapLink(flowTarget(c.target), c.target) : null;
+    const flow = c.kind === 'flow' ? `<div class="part"><b>Stands for the map</b> ${href ? `<a href="${esc(href)}">${esc(c.target)} ↗</a>` : esc(c.target || '')}</div>` : '';
+    const ends = [c.entry ? 'starts the map (entry)' : '', c.exit ? `ends the map (exit <span class="addr">${esc(c.exit)}</span>)` : ''].filter(Boolean);
+    return `<h3>Details</h3><h4>${esc(c.name)}</h4><div class="k">${c.kind === 'process' || c.kind === 'actor' ? c.kind : c.kind === 'flow' ? 'flow (another map)' : 'UI element · ' + c.kind}${lane} · <span class="addr">${esc(map.map)}/${esc(c.id)}</span></div>
+      ${c.desc ? `<p>${esc(c.desc)}</p>` : ''}${flow}${ends.length ? `<p class="k">This card ${ends.join(' and ')}.</p>` : ''}${c.reqs.length ? `<div class="part"><b>Requirements</b>${reqs(c.reqs)}</div>` : ''}
       ${c.items.map(item).join('')}${refs('Refs', c.refs)}${refs('Mockups', c.mockups)}${refs('Source', c.source ? [c.source] : [])}
       ${out.length ? `<div class="part"><b>Leads to</b><ul>${out.map(l => `<li>${esc(l.b.name)}${via(l) ? ` <span class="k">(${esc(via(l))})</span>` : ''}${l.m.arrow === 'delivery' ? ' <span class="k">delivered</span>' : ''}</li>`).join('')}</ul></div>` : ''}
       ${inn.length ? `<div class="part"><b>Reached from</b><ul>${inn.map(l => `<li>${esc(l.a.name)}${via(l) ? ` <span class="k">(${esc(via(l))})</span>` : ''}</li>`).join('')}</ul></div>` : ''}`;
@@ -556,7 +609,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     const state = { selected: null };
     const draw = () => {
       const map = parsed.map;
-      let R = null, svg = '', errs = [...parsed.errors], warns = [...parsed.warnings];
+      let R = null, svg = '', errs = [...parsed.errors, ...((options.more && options.more.errors) || [])], warns = [...parsed.warnings, ...((options.more && options.more.warnings) || [])];
       if (map) { try { R = resolve(map); errs.push(...R.errors); warns.push(...R.warnings); svg = render(map, { theme: options.theme || 'auto', id: options.id }); } catch (e) { errs.push('Could not draw: ' + e.message); } }
       const chk = options.checks === false ? '' : `<div class="imap-chk"><h3>Checks</h3>${errs.length + warns.length ? `<ul>${errs.map(x => `<li class="err">${esc(x)}</li>`).join('')}${warns.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="ok">No problems found.</div>'}</div>`;
       el.innerHTML = `<div class="imap-canvas">${svg}</div><div class="imap-below"><div class="imap-det"></div>${chk}</div>`;
@@ -569,7 +622,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
           s.querySelectorAll('.n').forEach(g => { const on = g.dataset.n === id; g.classList.toggle('on', on); g.classList.toggle('hl', on); });
           s.querySelectorAll('.l').forEach(g => { const on = !!id && (g.dataset.from === id || g.dataset.to === id); g.classList.toggle('hl', on); if (on) s.querySelectorAll(`.n[data-n="${g.dataset.from}"],.n[data-n="${g.dataset.to}"]`).forEach(x => x.classList.add('hl')); });
         }
-        el.querySelector('.imap-det').innerHTML = map && R ? details(map, R, id) : '<h3>Details</h3>';
+        el.querySelector('.imap-det').innerHTML = map && R ? details(map, R, id, options) : '<h3>Details</h3>';
         if (options.onSelect) options.onSelect(id);
       };
       if (s) {
@@ -601,5 +654,5 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     return out;
   }
 
-  return { VERSION, parse, toText, check, render, mount, blocks, KINDS, FIELD_TYPES, INFO_TYPES, LIST_FORMS };
+  return { VERSION, parse, toText, check, checkFlows, flowTarget, render, mount, blocks, KINDS, FIELD_TYPES, INFO_TYPES, LIST_FORMS };
 });

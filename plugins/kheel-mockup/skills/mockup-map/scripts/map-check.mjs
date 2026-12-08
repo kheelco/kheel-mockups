@@ -5,6 +5,8 @@
 //
 // For every ```interaction-map block it reports what doesn't parse, what the checks find (errors and gaps),
 // path references to files that don't exist (relative to the file holding the map), and map ids used twice.
+// Flow cards are checked against the maps they stand for, among the maps checked: give the whole project space
+// (a folder) so they can be found.
 // Folders are searched for .md files. Exits 1 if there is any error; warnings alone don't fail.
 // --json prints every map as data (the editor's model) instead of the report.
 import { createRequire } from 'node:module';
@@ -53,7 +55,7 @@ for (const file of files) {
     if (p.map) {
       const c = IM.check(p.map); e.push(...c.errors); w.push(...c.warnings);
       for (const card of p.map.cards)
-        for (const r of [...card.refs, ...card.mockups, ...(card.source ? [card.source] : [])])
+        for (const r of [...card.refs, ...card.mockups, ...(card.source ? [card.source] : []), ...(card.target && card.target.startsWith('file:') ? [card.target] : [])])
           if (isPath(r) && !existsSync(resolve(dirname(file), r.replace(/^file:/, '').replace(/#.*$/, ''))))
             e.push(`${card.id}: "${r}" doesn't exist (relative to this file).`);
       if (seen.has(p.map.map)) e.push(`map id "${p.map.map}" is also used in ${seen.get(p.map.map)}.`); else seen.set(p.map.map, rel);
@@ -68,6 +70,14 @@ for (const file of files) {
     }
   }
 }
+// Flow cards against the maps they stand for, across every file checked.
+const flows = IM.checkFlows(maps);
+if (!json && flows.errors.length + flows.warnings.length) {
+  console.log(`${flows.errors.length ? '✗' : '✓'} flow cards: ${flows.errors.length} error${flows.errors.length === 1 ? '' : 's'}, ${flows.warnings.length} warning${flows.warnings.length === 1 ? '' : 's'}`);
+  flows.errors.forEach(m => console.log('  error   ' + m));
+  flows.warnings.forEach(m => console.log('  warning ' + m));
+}
+errors += flows.errors.length; warnings += flows.warnings.length;
 if (json) console.log(JSON.stringify(maps, null, 2));
 else console.log(count ? `${count} map${count === 1 ? '' : 's'}, ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}` : 'No interaction maps found.');
 process.exit(errors ? 1 : 0);

@@ -55,6 +55,11 @@ Go through the flow as the person meets it, then as the system handles it:
 - **Recovery.** Where the person goes after each failure: back to the form with errors, to a message with a way
   out, to support. A failure with nowhere to go is a gap.
 
+**Sub-flows.** A sub-flow that stands on its own and is reached from more than one place (resetting a password,
+verifying an email address, paying, inviting someone) gets its own map, and appears in the others as one `flow`
+card (see *Sub-maps* below). Split one out when it would crowd the map, or when another map already has it; if
+it doesn't have a map yet, write it in the same file. Don't leave a sub-flow as a dead-end page standing for it.
+
 Then look for **missing flows**, which is much of a map's value. For each element and process ask:
 
 - Can it fail, time out or be refused (wrong password, expired link, locked account, no permission, nothing
@@ -160,6 +165,7 @@ map id is unique in the project space.
 | `message` | A notice, confirmation or error the person reads. |
 | `email`, `sms`, `notification` | Something the person receives. |
 | `process` | Something the system does: validates, saves, sends, decides. |
+| `flow` | Another map, drawn as one card: a sub-flow mapped on its own. |
 | `actor` | Optional: who starts the map. Has only `desc`. |
 
 The first eight are UI elements. A card's properties, all optional, in this order:
@@ -171,9 +177,12 @@ The first eight are UI elements. A card's properties, all optional, in this orde
 | `refs: <reference>…` | What the card serves: use cases, tickets, requirements kept elsewhere. |
 | `mockup: <reference>…` | The mockups that show this element. |
 | `source: <reference>` | The record in another system the card is kept in. |
+| `map: <map-id>` | The map a `flow` card stands for. Required on flows, and only there. |
+| `entry` | Marks where the map starts when a flow card in another map leads into it. |
+| `exit <exit-id>` | Marks a card where the map ends and hands back, naming that way out. |
 | `field`, `info`, `list`, `group` | Content (below). UI elements only. |
 | `action <id> "<label>"` | Something the person does: a button, a link, a submission. UI elements only. |
-| `outcome <id> "<label>" [success\|failure]` | A way a process can end. Processes only. |
+| `outcome <id> "<label>" [success\|failure]` | A way a process or a flow can end. Processes and flows only. |
 
 Content items, actions and outcomes may carry `req` lines of their own, indented under them.
 
@@ -206,6 +215,28 @@ tone unless it gives its own. `success`/`failure` marks a link that isn't from a
 the direction people move; going back with the browser isn't recorded. Declaring actions is optional: a map can
 put them on the lines alone (`signup -> validate : Subscribe`).
 
+### Sub-maps
+
+A `flow` card stands for another map, so a map can show a sub-flow without drawing its steps:
+
+```
+flow reset "Reset a forgotten password" @ 1,1 in web
+  map: password-reset
+  outcome changed "Password changed" success
+
+signin.forgot -> reset
+reset.changed -> signin : sign in with the new password
+```
+
+- `map:` is the sub-map's id (a bare value here is a map id, not a path), `file:<path>#<map-id>` for a map in a
+  given file, or an id in another system (`kheel:dg_41Fz`).
+- In the sub-map, mark the card it starts at with `entry` (otherwise it starts at its first card), and each card
+  it ends on with `exit <exit-id>`. Give the flow card one `outcome` per exit, with the same id, and link each
+  outcome on in the parent map. A flow card with no outcomes stands for a map that doesn't hand back.
+- Write the outcomes on the flow card even though the sub-map has the exits: each block stays self-contained,
+  and the check compares the two.
+- Maps may stand for each other (sign-in and password reset do). The check reports it, but it is allowed.
+
 ### Placing cards
 
 Cards sit on a grid of columns and rows from `0,0` at the top left; lines are routed automatically between them.
@@ -229,9 +260,11 @@ node <skill>/scripts/map-check.mjs <file.md | folder>…
 
 It reports, with file and line, what doesn't parse and what breaks the rules (duplicate ids, a link to a card or
 port that doesn't exist, two cards in one place, a lane missing, a path reference to a file that doesn't exist, a
-map id used twice), and exits 1 if there are any. Fix every error. It also reports **gaps**, as warnings: a card
+map id used twice, a flow card with an outcome its sub-map has no exit for), and exits 1 if there are any.
+Give it the whole project space (a folder) so that flow cards find the maps they stand for. Fix every error. It also reports **gaps**, as warnings: a card
 nothing links to or from, an action or outcome that starts no link, a process that never reaches a UI element, a
-delivery that doesn't reach an email, text or notification, a form with no field, a card it had to place. Each
+delivery that doesn't reach an email, text or notification, a form with no field, a card it had to place, a
+flow card whose map isn't found, a sub-map exit the flow card has no outcome for. Each
 is usually a missing flow: fix it, or say in your report why it stands. `--json` prints the maps as data instead.
 
 To look at a map, draw it with `mockup-map-image` if that skill is installed, and look at the picture: the check

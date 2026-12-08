@@ -9,7 +9,9 @@ Each release of kheel-mockups, newest first. The release workflow uses a version
   pages, panels, messages, emails), the processes the system runs between them, and the links that join them,
   including the branches a process takes when it succeeds or fails. A map is a fenced `interaction-map` block in
   Markdown, like Mermaid, with every card's description, key content (fields, information, lists and groups) and
-  requirements written in it, cards placed on a grid where you put them, and lines drawn for you. Three new
+  requirements written in it, cards placed on a grid where you put them, and lines drawn for you. A sub-flow
+  mapped on its own (resetting a password, say) appears in other maps as one `flow` card, whose outcomes are the
+  sub-map's exits. Three new
   skills work with them:
   - `mockup-map` writes or revises a map from a request ("map the login flow, with 2FA if it's on"), looks for
     missing flows (failures with nowhere to go, empty lists, links that never arrive), offers maps of

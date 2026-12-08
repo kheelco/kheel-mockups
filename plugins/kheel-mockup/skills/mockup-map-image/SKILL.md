@@ -37,6 +37,8 @@ node <skill>/scripts/map-image.mjs <file.md>… [--out <folder>] [--map <id>] [-
 - **In Markdown**, put the image beside the block it was drawn from, so readers without a renderer see the map:
   `![Newsletter signup](newsletter-signup.svg)`. Keep the block as the source; redraw the image after changing it,
   since the image is a snapshot.
+- A `flow` card, which stands for another map, is drawn as a stack of cards naming that map; draw that map too
+  if the reader needs its steps.
 - The SVG is self-contained (its styles are inside it, scoped to the map), so it can be embedded inline in HTML,
   opened in a browser or placed in a design tool. It draws in system fonts.
 - What a card draws follows the map's `content` setting: by default its key content with a summary row for the

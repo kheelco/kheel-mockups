@@ -21,7 +21,8 @@ inlined. It needs Node 18 or later. Below, `<skill>` is this skill's folder and 
 
 1. **Find the maps.** Take the files and maps the user names. If they name an area or a flow, find the Markdown
    files holding ```interaction-map blocks for it (search the project space for `interaction-map`). Maps given as
-   options (*Option A*, *Option B*) go on one page together, so they can be compared.
+   options (*Option A*, *Option B*) go on one page together, so they can be compared. Include the maps that their
+   `flow` cards stand for (a card's `map:` names one), so readers can follow a sub-flow from its card.
 
 2. **Build the page:**
 
@@ -56,6 +57,8 @@ inlined. It needs Node 18 or later. Below, `<skill>` is this skill's folder and 
 
 - The maps' text, exactly as written in their blocks, and the renderer. Prose around the blocks isn't included.
 - A map opens directly with `#<map-id>` added to the page's address.
+- A flow card's details link to the map it stands for when that map is on the page, and the page checks each
+  flow card's outcomes against that map's exits.
 - Cards are drawn as on the canvas everywhere else: the same renderer draws images and pages, so a map looks the
   same in both.
 - Path references (`mockup: mockups/home.xml`) are shown as written; the page doesn't link to the files, which

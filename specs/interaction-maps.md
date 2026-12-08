@@ -153,6 +153,9 @@ every card **must** name one with `in`. A map with no lanes is one open grid.
   refs: <reference> [<reference> …]
   mockup: <reference> [<reference> …]
   source: <reference>
+  map: <map-id> | <reference>
+  entry
+  exit <exit-id>
   field <id> "<label>" [<type>] [required] [key]
   info <id> "<label>" [<type>] [key]
   list <id> "<label>" [table | gallery | list] [key]
@@ -174,6 +177,7 @@ The **kind** says what the card stands for.
 | `sms` | UI element | A text message the person receives. |
 | `notification` | UI element | A push or in-app notification. |
 | `process` | Process | Something the system does between UI elements: validates, saves, sends, decides. |
+| `flow` | Flow | Another map, drawn as one card: a sub-flow such as resetting a password, mapped on its own ([Sub-maps](#sub-maps)). |
 | `actor` | Actor | Optional: who starts the map (*Visitor*, *Member*). |
 
 | Part | Holds |
@@ -186,12 +190,15 @@ The **kind** says what the card stands for.
 | `refs` | Optional: what the card serves (use cases, tickets, requirements kept elsewhere), as [references](#references) separated by spaces. |
 | `mockup` | Optional: the mockups that show this element, as [references](#references) separated by spaces. |
 | `source` | Optional: the record in another system this card comes from or is kept in ([Cards kept elsewhere](#cards-kept-elsewhere)). |
+| `map` | The map a `flow` card stands for: a map id in the project space, or a reference with its system (`file:auth.md#password-reset`, `kheel:dg_41Fz`). Flow cards only, and required on them. |
+| `entry` | Marks a card where the map starts when another map's flow card leads into it ([Sub-maps](#sub-maps)). |
+| `exit <exit-id>` | Marks a card where the map ends and hands back to a map whose flow card stands for it, naming that way out. |
 | `field`, `info`, `list`, `group` | The element's content ([Content](#content)). UI elements only. |
 | `action` | Something the person does on a UI element: a button, a link, a submission. UI elements only. |
-| `outcome` | A way a process can end, with `success` or `failure` where it is one of those. Processes only. |
+| `outcome` | A way a process or a flow can end, with `success` or `failure` where it is one of those. Processes and flows only. |
 
 Content, actions and outcomes **may** carry requirements of their own, indented under them. An actor has only
-`desc`.
+`desc`, and is never an entry or an exit.
 
 ### Content
 
@@ -348,6 +355,38 @@ card, and its links leave from that row. With `labels`, cards show no rows for t
 carries the port's label on its line, as an undeclared action does. Labels written on links are always drawn on
 the line.
 
+### Sub-maps
+
+A sub-flow that stands on its own (resetting a password, verifying an email address, paying) can be mapped once
+and shown in other maps as a single **flow** card, rather than drawn out again in each.
+
+```
+flow reset "Reset a forgotten password" @ 1,1 in web
+  map: password-reset
+  outcome changed "Password changed" success
+
+signin.forgot -> reset
+reset.changed -> signin : sign in with the new password
+```
+
+- `map:` names the map the card stands for. A bare value is a map id in the project space (unlike other
+  references, where a bare value is a path). `file:<path>#<map-id>` names a map in a given file, and an id with
+  another system's name (`kheel:dg_41Fz`) a map kept there.
+- The flow card's **outcomes** are the sub-map's ways out, so the map holding it shows what happens afterwards
+  without drawing the steps. In the sub-map, each card the flow ends on carries `exit <exit-id>`, and the flow
+  card has one outcome for each exit, with the same id. Several cards may share an exit id when they end the flow
+  the same way. A flow card with no outcomes stands for a map that doesn't hand back.
+- A link into a flow card enters the sub-map at its card marked `entry`, or at its first card when none is
+  marked. (Naming one of several entries from the link is a possible extension.)
+- A flow card is self-contained like any other card: its outcomes are written on it, not read from the sub-map.
+  The checks compare the two ([Checks](#checks)).
+- Maps may stand for each other, as sign-in and password reset do. Each is drawn on its own; nothing is
+  expanded in place.
+
+A flow card is drawn as a stack of cards, with the map it stands for under its name and its outcomes as rows. A
+card marked `entry` or `exit` carries a small badge. On an interactive canvas, the flow card's details link to
+the sub-map when it is on the same page.
+
 ## Placement
 
 Cards sit on a grid of columns and rows, counted from `0,0` at the top left. Columns run in the direction people
@@ -438,7 +477,7 @@ The data is JSON, shaped like the block:
       "at": { "column": 0, "row": 0 }, "lane": "web",
       "desc": "Collects an email address for the weekly newsletter.",
       "reqs": [ { "id": null, "text": "The person can subscribe without signing in." } ],
-      "refs": [], "mockups": [], "source": null,
+      "refs": [], "mockups": [], "source": null, "entry": false, "exit": null,
       "items": [
         { "type": "field", "id": "email", "label": "Email address", "fieldType": "email",
           "required": true, "key": false, "reqs": [] },
@@ -456,6 +495,7 @@ The data is JSON, shaped like the block:
 - Item properties: a field has `fieldType` and `required`; an info has `infoType`; a list has `form` (`table`,
   `gallery` or `list`), `empty` and its contents in `items`; a group has its contents in `items`; an outcome has
   `tone`. Every content item has `key`. A type or form left out of the block is its default in the data.
+- A flow card also has `target`, the value of its `map:`.
 - `at` is `null` for a card the renderer places. `arrow` is `step` for `->` and `delivery` for `~>`.
 - Requirements are numbered by their position in `reqs`, so moving one changes the address of those after it
   unless it has an id.
@@ -526,7 +566,9 @@ An interaction map **must** have:
 
 - a `map` line first, with an id unique in the project space;
 - unique card ids in the map, and unique ids for everything on each card;
-- a known kind on every card; content and `action` only on UI elements, and `outcome` only on processes;
+- a known kind on every card; content and `action` only on UI elements, `outcome` only on processes and flows,
+  `map` only on flows and on every flow, and no `entry` or `exit` on an actor;
+- for a flow card whose map is among the maps checked, every outcome naming one of that map's exits;
 - a known type on every field and info, and a known form on every list; only `field`, `info`, `action`, `req` and
   `empty` inside a list, and only `field`, `info` and `req` inside a group;
 - a lane on every card when the map has lanes, naming a declared lane, and none when it has none;
@@ -544,7 +586,10 @@ These are reported, since each is usually a gap in the map:
 - a link from an actor to anything but a UI element (a person reaches a process only through something they use);
 - a delivery (`~>`) that doesn't reach an `email`, `sms` or `notification`;
 - a `form` with no field, or a list or group with nothing inside it;
-- a card the renderer had to place.
+- a card the renderer had to place;
+- a flow card whose map (a map id or `file:` reference) isn't among the maps checked, and an exit of a sub-map
+  that the flow card standing for it has no outcome for;
+- maps whose flow cards lead back to the map holding them (allowed, but reported).
 
 ## Grammar
 
@@ -561,6 +606,9 @@ card-prop   = "desc:" text NL
             | "refs:" reference { reference } NL
             | "mockup:" reference { reference } NL
             | "source:" reference NL
+            | "map:" ( id | reference ) NL
+            | "entry" NL
+            | "exit" id NL
             | field | info | action
             | "list" id label [ "table" | "gallery" | "list" ] [ "key" ] NL
                 { INDENT INDENT ( field | info | action | req-line | "empty:" text NL ) }
@@ -573,7 +621,7 @@ req-line    = "req" [ id ] ":" text NL ;
 link        = endpoint ( "->" | "~>" ) id [ ":" text ] [ tone ] NL ;
 endpoint    = id [ "." id ] ;
 kind        = "page" | "panel" | "form" | "dialog" | "message" | "email" | "sms" | "notification"
-            | "process" | "actor" ;
+            | "process" | "flow" | "actor" ;
 field-type  = "text" | "long-text" | "email" | "password" | "number" | "money" | "date" | "time"
             | "choice" | "multi-choice" | "toggle" | "file" | "search" ;
 info-type   = "text" | "number" | "money" | "date" | "time" | "status" | "image" | "link" ;
