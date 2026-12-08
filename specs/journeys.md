@@ -138,8 +138,8 @@ every card **must** name one with `in`. A canvas with no lanes is one open grid.
 <kind> <id> "<name>" [@ <column>,<row>] [in <lane>]
   desc: <text>
   req [<req-id>]: <text>
-  refs: <ref> [<ref> …]
-  mockup: <path> [<path> …]
+  refs: <reference> [<reference> …]
+  mockup: <reference> [<reference> …]
   action <id> "<label>"
     req [<req-id>]: <text>
   outcome <id> "<label>" [success | failure]
@@ -168,12 +168,33 @@ The **kind** says what the card stands for.
 | `in <lane>` | Its lane, when the canvas has lanes. |
 | `desc` | One or two sentences: what the element is for, or what the process does. |
 | `req` | A requirement, one per line, in the order they matter. An optional id (`req R2: …`) lets something outside refer to it; without one, a requirement is numbered by its position. |
-| `refs` | Optional: what the card serves, in the project's terms (use cases, tickets, requirements kept elsewhere), separated by spaces. |
-| `mockup` | Optional: the mockups that show this element, as paths relative to the Markdown file. |
+| `refs` | Optional: what the card serves (use cases, tickets, requirements kept elsewhere), as [references](#references) separated by spaces. |
+| `mockup` | Optional: the mockups that show this element, as [references](#references) separated by spaces. |
 | `action` | Something the person does on a UI element: a button, a link, a submission. UI elements only. |
 | `outcome` | A way a process can end, with `success` or `failure` where it is one of those. Processes only. |
 
 Actions and outcomes **may** carry requirements of their own, indented under them. An actor has only `desc`.
+
+### References
+
+`refs` and `mockup` point at things outside the journey: a mockup file in the project space, or a record in another
+system (a ticket, a requirement, a mockup kept somewhere else). Both are written the same way, as a **reference**:
+a path, or an id with the system it belongs to.
+
+| Form | Is | Example |
+| --- | --- | --- |
+| `<system>:<id>` | An id in the named system. | `kheel:mk_8Q2c`, `linear:ABC-142`, `uc:UC-12` |
+| `file:<path>` | A path, relative to the Markdown file. | `file:mockups/home.xml` |
+| `<path>` | The same as `file:<path>`. | `mockups/home.xml`, `../signup.xml` |
+
+- A reference that starts with a system name and a colon is an id. The system name is lowercase letters, digits
+  and hyphens, at least two characters long, so that a Windows drive letter isn't taken for a system. `file` is
+  the system for paths.
+- A path is the short form of `file:`. A journey kept in a project space can use paths; one that comes from or
+  goes to another system uses ids, and is written the same way otherwise.
+- What a system name stands for (how `kheel:` or `linear:` ids are looked up) is up to the tool that reads the
+  journey. A reference whose system the tool doesn't know is shown as written.
+- A reference has no spaces. An id with spaces in it is written in double quotes: `jira:"Signup flow"`.
 
 ### Links
 
@@ -294,7 +315,8 @@ A journey **must** have:
 - no two cards in the same place ([Placement](#placement));
 - every link naming cards, actions and outcomes that exist, with `->` or `~>`;
 - no link both from an outcome and marked `success` or `failure` differently from it;
-- every `mockup` an existing file of the project space.
+- every reference well-formed, and every path reference (`file:` or bare) an existing file of the project space.
+  Ids in other systems are checked only where the tool knows that system.
 
 These are reported, since each is usually a gap in the journey:
 
@@ -314,8 +336,8 @@ lane-decl   = "lane" id name NL ;
 card-decl   = kind id name [ "@" coord "," coord ] [ "in" id ] NL { INDENT card-prop } ;
 card-prop   = "desc:" text NL
             | "req" [ id ] ":" text NL
-            | "refs:" token { token } NL
-            | "mockup:" path { path } NL
+            | "refs:" reference { reference } NL
+            | "mockup:" reference { reference } NL
             | "action" id label NL { INDENT INDENT req-line }
             | "outcome" id label [ tone ] NL { INDENT INDENT req-line } ;
 req-line    = "req" [ id ] ":" text NL ;
@@ -327,4 +349,6 @@ tone        = "success" | "failure" ;
 coord       = digit { digit } [ ".5" ] ;
 id          = lower { lower | digit | "-" } ;
 name        = label = '"' { char } '"' ;
+reference   = [ system ":" ] ( token | '"' { char } '"' ) ;
+system      = lower ( lower | digit | "-" ) { lower | digit | "-" } ;
 ```
