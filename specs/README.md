@@ -26,6 +26,7 @@ Read the introduction first.
 | [implementation-mapping.md](implementation-mapping.md) | Per-target guidance for turning components into real code. |
 | [exploring.md](exploring.md) | Pages of options for a design decision, and how the chosen one goes into the design system. |
 | [sitemap.md](sitemap.md) | The sitemap: every page of the application, how they are grouped and linked, and its checks. |
+| [interaction-maps.md](interaction-maps.md) | Interaction maps: a canvas of UI elements, with their key content, and processes joined by links, written as a fenced block in Markdown. |
 
 ## Conventions
 

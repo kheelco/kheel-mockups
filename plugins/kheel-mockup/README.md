@@ -12,6 +12,9 @@ build step.
 | `mockup-init-jui` | Initialises a project space with a JUI design system: 77 mockup components for the standard `jui-ui` controls, components and fragments and `jui-text`'s formatted text editor, in JUI's tokens, each with an implementation mapping to its JUI class. |
 | `mockup-explore` | Shows options for one design decision as a page of variants drawn in place, for the user to compare and pick, then applies the pick to the design system and mockups. |
 | `mockup-sitemap` | Draws the application's pages as an interactive sitemap, grouped as people reach them, with each page's status, access, mockups and the pages it links to. |
+| `mockup-map` | Writes an interaction map of a flow: the UI elements, the processes between them and their outcomes, looking for missing flows and offering options. |
+| `mockup-map-publish` | Publishes one or more interaction maps as one interactive page, as an artifact or an HTML file. |
+| `mockup-map-image` | Draws interaction maps as SVG or PNG images. |
 | `mockup-publish` | Publishes chosen mockup folders, with the files they need from elsewhere, as a private claude.ai artifact, or updates one, with the design system packed into a single bundle the viewer reads. |
 
 ## Using it

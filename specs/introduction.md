@@ -65,6 +65,7 @@ one.
 | Versioning | How design systems, components and mockups record versions and what counts as a breaking change. | [versioning.md](versioning.md) |
 | Implementation mapping | Per-component guidance on how a component maps to a target codebase (React, Vue, …). | [implementation-mapping.md](implementation-mapping.md) |
 | Sitemap | One page showing every page of the application, how they are grouped as people reach them and linked, with their mockups. | [sitemap.md](sitemap.md) |
+| Interaction map | A canvas of the UI elements a person moves through and the processes between them, each element carrying its key content and requirements, written as a fenced block in Markdown. | [interaction-maps.md](interaction-maps.md) |
 
 How they relate:
 
