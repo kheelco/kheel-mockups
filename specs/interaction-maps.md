@@ -36,6 +36,8 @@ map newsletter-signup "Newsletter signup"
 - A Markdown file **may** hold several blocks, with any prose around them. The prose isn't part of the map.
 - Files holding maps sit anywhere in the project space outside `design-system/`, as mockups do. The map's id is
   unique across the project space.
+- The block is the map written as text. The same map can also be held as data, by an editor or by another system,
+  and converted to and from the block without loss ([The map as data](#the-map-as-data)).
 
 ## Example
 
@@ -121,6 +123,7 @@ map <id> "<name>"
   intro: <text>
   actions: rows | labels
   content: key | all | hidden
+  source: <reference>
 ```
 
 | Part | Holds |
@@ -128,6 +131,7 @@ map <id> "<name>"
 | `id`, `name` | The map's identity, unique in the project space, and its heading. |
 | `intro` | Optional: a sentence or two on what the map covers. |
 | `actions` | Optional: how declared actions and outcomes are drawn ([Actions and outcomes](#actions-and-outcomes)). `rows` (the default) or `labels`. |
+| `source` | Optional: the record in another system this map comes from or is kept in, as a [reference](#references) (`kheel:dg_41Fz`). Tools that pull a map from that system and push it back use it. It doesn't change the drawing. |
 | `content` | Optional: how much of their content cards draw ([What a card shows](#what-a-card-shows)). `key` (the default) draws the key content and a summary of the rest, `all` draws everything, and `hidden` draws none, for a compact overview. Content not drawn is still listed in a card's details. |
 
 ### Lanes
@@ -148,6 +152,7 @@ every card **must** name one with `in`. A map with no lanes is one open grid.
   req [<req-id>]: <text>
   refs: <reference> [<reference> …]
   mockup: <reference> [<reference> …]
+  source: <reference>
   field <id> "<label>" [<type>] [required] [key]
   info <id> "<label>" [<type>] [key]
   list <id> "<label>" [table | gallery | list] [key]
@@ -180,6 +185,7 @@ The **kind** says what the card stands for.
 | `req` | A requirement, one per line, in the order they matter. An optional id (`req R2: …`) lets something outside refer to it; without one, a requirement is numbered by its position. |
 | `refs` | Optional: what the card serves (use cases, tickets, requirements kept elsewhere), as [references](#references) separated by spaces. |
 | `mockup` | Optional: the mockups that show this element, as [references](#references) separated by spaces. |
+| `source` | Optional: the record in another system this card comes from or is kept in ([Cards kept elsewhere](#cards-kept-elsewhere)). |
 | `field`, `info`, `list`, `group` | The element's content ([Content](#content)). UI elements only. |
 | `action` | Something the person does on a UI element: a button, a link, a submission. UI elements only. |
 | `outcome` | A way a process can end, with `success` or `failure` where it is one of those. Processes only. |
@@ -400,6 +406,102 @@ Lines are routed by the renderer. The author never places them.
 - The canvas has a look of its own, neutral and the same in every project, like the sitemap's. It does not take
   the application's design system, and it follows the reader's light or dark setting.
 
+### Outputs
+
+One map, drawn by one renderer, is presented in three ways. Each draws the same canvas from the same block or data.
+
+| Output | Is | For |
+| --- | --- | --- |
+| Image | A still drawing: SVG, or PNG made from it. It carries its own styles and needs nothing else to show, as a Mermaid or PlantUML diagram does. | Documents, tickets, slides, anywhere that shows pictures. |
+| Interactive canvas | The canvas in a page, where choosing a card shows its details and highlights its links ([Reading a canvas](#reading-a-canvas)). | Reading and reviewing a map. |
+| Page of maps | A single self-contained page holding one or more maps, each as an interactive canvas, with a way to move between them. | Sharing maps with people who don't have the project space: a published artifact. |
+
+An image shows the content a card draws ([What a card shows](#what-a-card-shows)). The canvas and the page also
+list all of a card's content in its details.
+
+## The map as data
+
+The block is one way of writing a map. An editor, or another system, holds the same map as data, and the two
+convert both ways without loss: everything the block can say has a place in the data, and nothing in the data is
+left out of the block. Only comments and how lines are laid out are not carried over.
+
+The data is JSON, shaped like the block:
+
+```json
+{
+  "map": "newsletter-signup", "name": "Newsletter signup", "intro": "…",
+  "actions": "rows", "content": "key", "source": null,
+  "lanes": [ { "id": "web", "name": "Website" } ],
+  "cards": [
+    {
+      "kind": "form", "id": "signup", "name": "Newsletter signup",
+      "at": { "column": 0, "row": 0 }, "lane": "web",
+      "desc": "Collects an email address for the weekly newsletter.",
+      "reqs": [ { "id": null, "text": "The person can subscribe without signing in." } ],
+      "refs": [], "mockups": [], "source": null,
+      "items": [
+        { "type": "field", "id": "email", "label": "Email address", "fieldType": "email",
+          "required": true, "key": false, "reqs": [] },
+        { "type": "action", "id": "subscribe", "label": "Subscribe", "reqs": [ … ] }
+      ]
+    }
+  ],
+  "links": [
+    { "from": "signup", "port": "subscribe", "arrow": "step", "to": "validate", "label": null, "tone": null }
+  ]
+}
+```
+
+- Cards, items, lanes and links keep the order they are written in, and the block is written back in that order.
+- A list's and a group's contents are in its `items`; a list's `empty` text is a property of the list.
+- `at` is absent for a card the renderer places. `arrow` is `step` for `->` and `delivery` for `~>`.
+- Requirements are numbered by their position in `reqs`, so moving one changes the address of those after it
+  unless it has an id.
+
+### Writing a map back
+
+A tool that changes a map (an editor, or a tool that pulls a map from another system) writes the block in one
+form, so that a change shows as a small difference:
+
+- the `map` line and its properties, then the lanes, then the cards, then the links, each in the order the data
+  holds them, with a blank line between cards;
+- two spaces for each level of indentation;
+- a card's properties in the order `desc`, `req`, `refs`, `mockup`, `source`, then its content, actions and
+  outcomes in their own order;
+- each text on one line, and settings left out where they have their default value.
+
+It changes only what was changed, and keeps the order of everything else. A `%%` comment on the line before a
+declaration is kept with that declaration; other comments may be lost.
+
+### Editing on a canvas
+
+An editor works on the data and shows it as the canvas, so that what the editor shows is what the renderer draws.
+
+- Dragging a card moves it to the nearest free cell, or half cell, and writes its `@`. A card can't be dropped
+  where another card is.
+- Drawing from a card, or from one of its actions or outcomes, to another card makes a link from it.
+- Changing a card's name, description, requirements or content changes the data, and the block written back.
+- Ids are made from names when things are created and don't change after, whatever the name becomes
+  ([Addresses](#addresses)).
+
+## Cards kept elsewhere
+
+A map is self-contained: every card is written in full in its block. A card can still come from another system,
+where it is kept so that several maps, or several mockups, can use it. Its `source` names that record. A tool that
+pulls the map from the system fills the card in from the record, and one that pushes the map back sends the card's
+changes to the record.
+
+Placing a shared card in a map without writing it out is a planned extension, reserved now so that nothing written
+today conflicts with it:
+
+```
+use <reference> [as <id>] [@ <column>,<row>] [in <lane>]
+```
+
+`use` places the card kept at `<reference>`, under the id `<id>` in this map (the record's own id when left out).
+Its kind, name, content and requirements come from the record; the map says only where it sits and how it is
+linked. Renderers that don't support `use` yet report it and draw a placeholder card.
+
 ## Addresses
 
 Every card, and everything on it, has an address, so that a mockup, a document or another map can refer to it:
@@ -409,6 +511,9 @@ Every card, and everything on it, has an address, so that a mockup, a document o
 | `<map>/<card>` | A card: `newsletter-signup/signup`. |
 | `<map>/<card>.<item>` | A field, info, list, group, action or outcome on the card, including one inside a list or group: `newsletter-signup/signup.email`, `newsletter-signup/signup.subscribe`. |
 | `<map>/<card>#<n>`, `<map>/<card>.<item>#<n>` | A requirement, by position or by its id in place of `<n>`: `newsletter-signup/validate#2`. |
+
+A card with a `source` also has that reference as an address outside the map, which stays the same in every map
+that uses it.
 
 Renaming a card's name or an item's label keeps its address. Changing an id changes the address, so an id **must
 not** change once something refers to it.
@@ -442,15 +547,18 @@ These are reported, since each is usually a gap in the map:
 ## Grammar
 
 ```
-map         = map-decl { lane-decl | card-decl | link } ;
+map         = map-decl { lane-decl | card-decl | use-decl | link } ;
+use-decl    = "use" reference [ "as" id ] [ "@" coord "," coord ] [ "in" id ] NL ;   (reserved)
 map-decl    = "map" id name NL { INDENT map-prop NL } ;
-map-prop    = "intro:" text | "actions:" ( "rows" | "labels" ) | "content:" ( "key" | "all" | "hidden" ) ;
+map-prop    = "intro:" text | "actions:" ( "rows" | "labels" ) | "content:" ( "key" | "all" | "hidden" )
+            | "source:" reference ;
 lane-decl   = "lane" id name NL ;
 card-decl   = kind id name [ "@" coord "," coord ] [ "in" id ] NL { INDENT card-prop } ;
 card-prop   = "desc:" text NL
             | req-line
             | "refs:" reference { reference } NL
             | "mockup:" reference { reference } NL
+            | "source:" reference NL
             | field | info | action
             | "list" id label [ "table" | "gallery" | "list" ] [ "key" ] NL
                 { INDENT INDENT ( field | info | action | req-line | "empty:" text NL ) }
