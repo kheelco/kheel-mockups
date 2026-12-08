@@ -19,6 +19,11 @@ Each release of kheel-mockups, newest first. The release workflow uses a version
   - `mockup-map-publish` turns one or more maps into one self-contained interactive page, published as a private
     artifact or kept as a file: click a card for everything on it, its requirements and where it leads.
   - `mockup-map-image` draws maps as SVG, or PNG, images.
+- **Interaction maps in editors and applications.** The renderer, `interaction-map.js`, now says where it draws
+  everything (`geometry(map)`: each card's box and cell, each action's and outcome's row, each lane and line), so an
+  editor can draw its handles over the canvas and turn a point into a cell, and takes a theme given as colours
+  (`render(map, { theme: { bg: '#fff', accent: '#2F5BB7', font: 'Geist, sans-serif' } })`), so an application
+  can draw maps in its own colours.
 - **A tutorial for interaction maps.** `tutorial/maps.md` maps signing in and registering for the tutorial's Shelf
   app: finding and closing gaps, splitting password reset into a sub-map, comparing two ways of registering, and
   drawing and publishing the maps, with pictures of each step.

@@ -443,7 +443,9 @@ Lines are routed by the renderer. The author never places them.
   their requirements, refs and mockups, and the cards it leads to and is reached from. Its lines are highlighted
   and the rest dimmed.
 - The canvas has a look of its own, neutral and the same in every project, like the sitemap's. It does not take
-  the application's design system, and it follows the reader's light or dark setting.
+  the application's design system, and it follows the reader's light or dark setting. An application that shows
+  maps among its own screens may give the canvas its own colours and font (the renderer's `theme` given as values
+  for its colour variables, each over the light look's); everything else about the drawing stays the same.
 
 ### Outputs
 
@@ -525,6 +527,11 @@ An editor works on the data and shows it as the canvas, so that what the editor 
 - Changing a card's name, description, requirements or content changes the data, and the block written back.
 - Ids are made from names when things are created and don't change after, whatever the name becomes
   ([Addresses](#addresses)).
+- To draw its handles over the canvas (a selected card's outline, its ports, a line being drawn) and to turn a
+  point into a cell, an editor asks the renderer where it put everything: the canvas's size, the width of a
+  column and the height of a row, the lane header's width, each lane's top, height and rows, each card's box,
+  cell and lane (and whether the renderer placed it), each action's and outcome's row on its card, and each line's
+  points and label. These are the renderer's own pixels, so they always match what it draws.
 
 ## Cards kept elsewhere
 
