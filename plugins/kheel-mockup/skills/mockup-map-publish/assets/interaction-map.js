@@ -501,7 +501,10 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
       }
       placed.push(best); l.box = best;
     });
-    return { V, L, lanes, W, H, LH, hasL };
+    // A line routed along the canvas's right or bottom edge, or its label, can reach past the cells: grow to hold it.
+    let mx = W, my = H;
+    L.forEach(l => { l.pts.forEach(([x, y]) => { mx = Math.max(mx, x + 8); my = Math.max(my, y + 8); }); if (l.box) { mx = Math.max(mx, l.box.x + l.box.w + 4); my = Math.max(my, l.box.y + l.box.h + 4); } });
+    return { V, L, lanes, W: Math.ceil(mx), H: Math.ceil(my), LH, hasL };
   }
 
   function drawCard(v, map, links) {
@@ -580,7 +583,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     s += `<defs>${['step', 'deliv', 'success', 'failure'].map(k => `<marker id="${uid}-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-${k}" d="M0,0 L10,5 L0,10z"/></marker>`).join('')}</defs>`;
     s += `<rect class="bg" width="${Y.W}" height="${Y.H}"/>`;
     if (Y.hasL) {
-      Y.lanes.forEach((L, i) => { s += `<rect class="${i % 2 ? 'lane-b' : 'lane-a'}" x="0" y="${L.top}" width="${Y.W}" height="${L.h}"/><text class="lane-t" x="14" y="${L.top + 30}">${esc(trunc(L.name, 15))}</text>`; });
+      Y.lanes.forEach((L, i) => { s += `<rect class="${i % 2 ? 'lane-b' : 'lane-a'}" x="0" y="${L.top}" width="${Y.W}" height="${i === Y.lanes.length - 1 ? Y.H - L.top : L.h}"/><text class="lane-t" x="14" y="${L.top + 30}">${esc(trunc(L.name, 15))}</text>`; });
       s += `<path class="lane-l" d="${Y.lanes.slice(1).map(L => `M0,${L.top} H${Y.W}`).join(' ')} M${Y.LH},0 V${Y.H}"/>`;
     }
     const attrs = l => `class="l ${l.kind}" data-from="${esc(l.a.id)}" data-to="${esc(l.b.id)}"`;
