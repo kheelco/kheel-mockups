@@ -27,6 +27,11 @@ Each release of kheel-mockups, newest first. The release workflow uses a version
 - **A tutorial for interaction maps.** `tutorial/maps.md` maps signing in and registering for the tutorial's Shelf
   app: finding and closing gaps, splitting password reset into a sub-map, comparing two ways of registering, and
   drawing and publishing the maps, with pictures of each step.
+- **Cards at a half step, and lines along the edge, are drawn whole.** A card placed between cells (`@ 1.5,0`, or dropped there in an
+  editor) was cut off at the canvas's right or bottom edge, because the canvas ended half a cell short of it. The
+  canvas, and each lane, now runs to the cell such a card reaches. A line routed along the canvas's right or
+  bottom edge (to a card below in the last column, say) was cut off too; the canvas now grows to hold it. The
+  renderer moves to 0.3.1.
 
 ## 0.18.0
 
