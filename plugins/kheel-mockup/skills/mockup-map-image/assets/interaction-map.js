@@ -22,7 +22,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '0.3.0';
+  const VERSION = '0.3.1';
   const UI = ['page', 'panel', 'form', 'dialog', 'message', 'email', 'sms', 'notification'];
   const KINDS = [...UI, 'process', 'flow', 'actor'];
   const FIELD_TYPES = ['text', 'long-text', 'email', 'password', 'number', 'money', 'date', 'time', 'choice', 'multi-choice', 'toggle', 'file', 'search'];
@@ -445,8 +445,8 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     const CH = Math.max(60, ...[...V.values()].map(v => v.h)) + 52;
     const lanes = (hasL ? map.lanes : [{ id: null, name: '' }]).map(l => ({ id: l.id, name: l.name }));
     let top = 0;
-    lanes.forEach(L => { const rows = Math.max(1, ...[...V.values()].filter(v => (v.m.lane || null) === L.id).map(v => Math.ceil(v.row + .01))); L.top = top; L.rows = rows; L.h = rows * CH; top += L.h; });
-    const H = Math.max(top, CH), cols = Math.max(1, ...[...V.values()].map(v => Math.ceil(v.col + .01))), W = LH + cols * CW;
+    lanes.forEach(L => { const rows = Math.max(1, ...[...V.values()].filter(v => (v.m.lane || null) === L.id).map(v => Math.ceil(v.row + 1))); L.top = top; L.rows = rows; L.h = rows * CH; top += L.h; });
+    const H = Math.max(top, CH), cols = Math.max(1, ...[...V.values()].map(v => Math.ceil(v.col + 1))), W = LH + cols * CW;
     V.forEach(v => {
       const L = lanes.find(l => l.id === (v.m.lane || null)) || lanes[0];
       v.w = CARD; v.x = LH + v.col * CW + (CW - CARD) / 2; v.y = L.top + v.row * CH + 26; v.cx = v.x + CARD / 2;

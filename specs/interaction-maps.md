@@ -403,6 +403,8 @@ usually move, left to right.
 Every card is drawn in one cell, centred, and smaller than the cell, so there is always a gutter between
 neighbouring cards. Cards are one width. A row is as tall as its tallest card, so a card with a lot of content
 makes its row taller rather than wider. The renderer chooses the sizes in pixels, the same for every map.
+The canvas, and each lane, is as many columns and rows as its cards reach: a card at a half step reaches into
+the cell after it, so it is always drawn whole.
 
 ## Drawing
 
