@@ -7,10 +7,11 @@
  *   check(map)               → { errors, warnings }        the checks a map must pass and the gaps it reports
  *   checkFlows([map, …])     → { errors, warnings }        flow cards checked against the maps they stand for
  *   render(map, options)     → string                      the canvas as a self-contained SVG
+ *   geometry(map)            → { width, height, lanes, cards, links, … }  where render() puts everything, for editors
  *   mount(element, input, options)                         an interactive canvas with card details
  *   blocks(markdown)         → [string]                    the interaction-map blocks in a Markdown file
  *
- * render options: { theme: 'light' | 'dark' | 'auto', id: 'prefix-for-ids' }
+ * render options: { theme: 'light' | 'dark' | 'auto' | { <colour variable>: value, font }, id: 'prefix-for-ids' }
  * mount options: render's, plus { checks: false, onSelect(id), mapLink(mapId, reference) → href | null,
  *                more: { errors, warnings } }   (mapLink makes a flow card's map a link in its details)
  * Keep this file the same in every copy; it is the reference renderer for the interaction-map format.
@@ -21,7 +22,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const UI = ['page', 'panel', 'form', 'dialog', 'message', 'email', 'sms', 'notification'];
   const KINDS = [...UI, 'process', 'flow', 'actor'];
   const FIELD_TYPES = ['text', 'long-text', 'email', 'password', 'number', 'money', 'date', 'time', 'choice', 'multi-choice', 'toggle', 'file', 'search'];
@@ -350,10 +351,20 @@
     light: '--bg:#F7F8FA;--surface:#FFFFFF;--sunk:#EFF2F6;--line:#DBE1EA;--ink:#1B2533;--ink2:#4A5668;--ink3:#6E7A8C;--accent:#2F6FB0;--accent-soft:#EAF2FA;--ok:#2F7D5B;--ok-soft:#E6F4EC;--bad:#C0392B;--bad-soft:#FBEAE8;--proc:#2B3645;--on-proc:#FFFFFF;--on-proc2:#C5CEDA;--proc-row:#3A4657',
     dark: '--bg:#11161E;--surface:#19212C;--sunk:#151C25;--line:#2E3A4A;--ink:#E8EDF4;--ink2:#B5BFCD;--ink3:#8794A6;--accent:#6AA6E0;--accent-soft:#1C3046;--ok:#6FCB9F;--ok-soft:#173528;--bad:#F08A7E;--bad-soft:#3A1D1A;--proc:#C9D3E0;--on-proc:#11161E;--on-proc2:#3A4656;--proc-row:#B5C0CF'
   };
+  // A theme given as an object names colours by the variables above without their dashes ({ bg: '#fff', ink: '#222' }),
+  // each over the light theme's, and may give a font (a CSS font-family list); a host application uses it to draw the
+  // canvas in its own colours.
+  const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+  const cssValue = v => String(v).replace(/[;{}<>]/g, '');
   function css(theme, scope) {
-    const vars = theme === 'auto' ? `${scope}{${THEMES.light}}@media (prefers-color-scheme: dark){${scope}{${THEMES.dark}}}` : `${scope}{${THEMES[theme] || THEMES.light}}`;
+    let vars, font = FONT;
+    if (theme && typeof theme === 'object') {
+      const own = Object.keys(theme).filter(k => k !== 'font' && /^[a-z][a-z0-9-]*$/.test(k)).map(k => `--${k}:${cssValue(theme[k])}`).join(';');
+      vars = `${scope}{${THEMES.light}${own ? ';' + own : ''}}`;
+      if (theme.font) font = cssValue(theme.font);
+    } else vars = theme === 'auto' ? `${scope}{${THEMES.light}}@media (prefers-color-scheme: dark){${scope}{${THEMES.dark}}}` : `${scope}{${THEMES[theme] || THEMES.light}}`;
     return vars + `
-${scope}{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+${scope}{font-family:${font}}
 ${scope} text{fill:var(--ink);font-family:inherit}
 ${scope} .bg{fill:var(--bg)}
 ${scope} .lane-a{fill:var(--surface)}${scope} .lane-b{fill:var(--sunk)}${scope} .lane-t{font-size:12.5px;font-weight:600;fill:var(--ink2)}${scope} .lane-l{stroke:var(--line)}
@@ -540,6 +551,26 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     return `<g class="n" data-n="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.name)}"><title>${esc(c.name)}</title>${g}</g>`;
   }
 
+  // Where everything sits on the canvas render() draws, in its pixels, for an editor that draws its handles over it
+  // and turns a point into a cell. Plain data: nothing in it refers back to the map.
+  function geometry(map) {
+    const R = resolve(map), Y = layout(map, R);
+    const CW = map.actions === 'labels' ? 310 : map.links.some(l => l.label) ? 290 : 248;
+    const CH = Y.lanes.length ? Y.lanes[0].h / Y.lanes[0].rows : 0;
+    const cards = {};
+    Y.V.forEach(v => {
+      const ports = {};
+      if (v.m.kind !== 'actor') v.rows.forEach(({ it, y, h }) => { if (isPort(it)) ports[it.id] = { y: v.rowsTop + y + h / 2 - 2, left: v.x, right: v.x + v.w }; });
+      cards[v.m.id] = { x: v.x, y: v.y, w: v.w, h: v.h, column: v.col, row: v.row, lane: v.m.lane || null, placed: v.auto, ports };
+    });
+    return {
+      width: Y.W, height: Y.H, laneHeader: Y.LH, column: CW, row: CH,
+      lanes: Y.lanes.map(L => ({ id: L.id, name: L.name, top: L.top, height: L.h, rows: L.rows })),
+      cards,
+      links: Y.L.map(l => ({ from: l.a.id, port: l.m.port || null, to: l.b.id, arrow: l.m.arrow, points: l.pts.map(p => [p[0], p[1]]), label: l.box ? { x: l.box.x, y: l.box.y, w: l.box.w, h: l.box.h } : null }))
+    };
+  }
+
   let counter = 0;
   function render(map, options = {}) {
     const R = resolve(map), Y = layout(map, R), uid = options.id || 'im' + (++counter);
@@ -654,5 +685,5 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     return out;
   }
 
-  return { VERSION, parse, toText, check, checkFlows, flowTarget, render, mount, blocks, KINDS, FIELD_TYPES, INFO_TYPES, LIST_FORMS };
+  return { VERSION, parse, toText, check, checkFlows, flowTarget, render, geometry, mount, blocks, KINDS, FIELD_TYPES, INFO_TYPES, LIST_FORMS };
 });
