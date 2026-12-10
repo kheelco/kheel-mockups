@@ -59,6 +59,7 @@
   function tokens(s) { return (s.match(/(?:[a-z][a-z0-9-]+:)?"(?:[^"\\]|\\.)*"|\S+/g) || []); }
 
   const IDS = new WeakMap();
+  const CONDS = new WeakMap();
   function parse(text) {
     const errors = [], warnings = [];
     let map = null, card = null, item = null, child = null, cont = null;
@@ -160,7 +161,8 @@
       else if ((m = t.match(RE.condition))) {
         if (!ui) { err(`a condition belongs on a UI element, not a ${card.kind}.`); return; }
         const o = make({ type: 'condition', kind: m[1], id: m[2], label: unquote(m[3]), reqs: [] });
-        if (o) { card.items.splice(card.items.filter(x => x.type === 'condition').length, 0, o); item = { o, ind }; }
+        // Conditions come first, in their order: a count per card says where the next goes.
+        if (o) { const at = CONDS.get(card) || 0; card.items.splice(at, 0, o); CONDS.set(card, at + 1); item = { o, ind }; }
       }
       else if ((m = t.match(RE.outcome))) {
         if (card.kind !== 'process' && card.kind !== 'flow') { err(`an outcome belongs on a process or a flow, not a ${card.kind}.`); return; }
