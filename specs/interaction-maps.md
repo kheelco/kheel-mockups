@@ -108,7 +108,7 @@ indented under a declaration, one of its **properties**.
   properties of its own (an action's requirements, a list's columns), indented further again.
 - `%%` starts a comment that runs to the end of the line. Blank lines are ignored.
 - **Ids** are lowercase ASCII letters, digits and hyphens, starting with a letter. A card id is unique in its map.
-  The ids of everything on a card (its content, actions and outcomes, including what is inside its lists) are
+  The ids of everything on a card (its conditions, content, actions and outcomes, including what is inside its lists) are
   unique on that card.
 - **Names** and **labels** are in double quotes. Inside them, `\"` is a quote and `\\` a backslash.
 - A **text** property's value runs from after its `:` to the end of the line, and continues on following lines
@@ -156,6 +156,9 @@ every card **must** name one with `in`. A map with no lanes is one open grid.
   map: <map-id> | <reference>
   entry
   exit <exit-id>
+  needs <id> "<label>"
+  loads <id> "<label>"
+  when <id> "<label>"
   field <id> "<label>" [<type>] [required] [key]
   info <id> "<label>" [<type>] [key]
   list <id> "<label>" [table | gallery | list] [key]
@@ -193,12 +196,45 @@ The **kind** says what the card stands for.
 | `map` | The map a `flow` card stands for: a map id in the project space, or a reference with its system (`file:auth.md#password-reset`, `kheel:dg_41Fz`). Flow cards only, and required on them. |
 | `entry` | Marks a card where the map starts when another map's flow card leads into it ([Sub-maps](#sub-maps)). |
 | `exit <exit-id>` | Marks a card where the map ends and hands back to a map whose flow card stands for it, naming that way out. |
+| `needs`, `loads`, `when` | What must be true, or retrieved, before the element shows, and where the person goes otherwise ([Conditions](#conditions)). UI elements only. |
 | `field`, `info`, `list`, `group` | The element's content ([Content](#content)). UI elements only. |
 | `action` | Something the person does on a UI element: a button, a link, a submission. UI elements only. |
 | `outcome` | A way a process or a flow can end, with `success` or `failure` where it is one of those. Processes and flows only. |
 
-Content, actions and outcomes **may** carry requirements of their own, indented under them. An actor has only
-`desc`, and is never an entry or an exit.
+Conditions, content, actions and outcomes **may** carry requirements of their own, indented under them. An actor
+has only `desc`, and is never an entry or an exit.
+
+### Conditions
+
+A UI element **may** state what must hold before it shows, and where the person goes when it doesn't, on the
+element itself:
+
+```
+page reader "Document, read only" @ 1,0 in app
+  needs signed-in "Signed in"
+  needs member "Member of the space"
+  loads document "Document"
+  when can-edit "Can edit"
+  action comment "Comment"
+
+reader.signed-in -> signin : not signed in
+reader.member -> no-access : not a member
+reader.document -> not-found : missing
+reader.can-edit -> editor : shown instead
+```
+
+- `needs <id> "<label>"`: something that must be true for the element to show. Its link is where the person goes
+  when it isn't.
+- `loads <id> "<label>"`: data the element retrieves. Its link is where the person goes when it can't be
+  retrieved.
+- `when <id> "<label>"`: a branch. Its link is where the person goes when it is true.
+
+They are taken in the order written, before the element shows: the first `needs` not met, `loads` that fails or
+`when` that is true sends the person along its link; otherwise the element shows. A label is plain text, not an
+expression. Each condition is a port, linked as an action is, and its id is one of the card's. A link from a
+`needs` or a `loads` is a failure, as a link from a failure outcome is; a link from a `when` has no tone unless it
+gives one. A condition shared by many elements (signed in) is written on each element the map shows it on, or
+mapped as a process in front of them.
 
 ### Content
 
@@ -264,8 +300,8 @@ With the map's `content` at `key`, the default, a card draws:
 A list or a group counts as one item. A group is drawn as one row, with its label and how many fields and infos it
 holds (*Postal address · 5 fields*), unless it is marked `key`, when its contents are drawn under it, or one of its
 contents is marked `key`, when that is drawn under it and the rest are counted. A list's columns follow the same
-rule as a card's content, counting only the list's fields and infos. Actions are always drawn, as are outcomes,
-whatever is left out around them.
+rule as a card's content, counting only the list's fields and infos. Actions are always drawn, as are outcomes and
+conditions, whatever is left out around them.
 
 With `content: all` every card draws everything, and with `content: hidden` none draws any content. Either way, a
 card's details list all of its content, its requirement count covers all of it, and every item keeps its address.
@@ -323,11 +359,12 @@ A link says that a person, or the system, can go from one card to another.
 
 - `->` is a **step**: the person acts, or a process hands over to what comes next. `~>` is a **delivery**:
   something is sent now and reaches the person later, in another place (an email, a text, a notification).
-- `<from>.<port>` names the action or outcome the link starts from, including an action inside a list. A link
+- `<from>.<port>` names the action, outcome or condition the link starts from, including an action inside a list. A link
   from a bare card id starts from the card itself.
 - `: <label>` is optional text shown on the line, to the end of the line except for a trailing `success` or
   `failure`. A link from a port takes the port's label unless it gives its own.
-- `success` or `failure` marks a link that isn't from an outcome. A link from an outcome takes the outcome's.
+- `success` or `failure` marks a link that isn't from an outcome. A link from an outcome takes the outcome's, and
+  a link from a `needs` or `loads` condition is a failure.
 - A port **may** start more than one link (a valid signup both shows a message and sends an email), and a card may
   be reached by any number of links.
 
@@ -353,7 +390,7 @@ signup.subscribe -> validate
 The map's `actions` setting says how declared ones are drawn. With `rows`, each action or outcome is a row on its
 card, and its links leave from that row. With `labels`, cards show no rows for them, and each link from a port
 carries the port's label on its line, as an undeclared action does. Labels written on links are always drawn on
-the line.
+the line. Conditions are rows with either setting.
 
 ### Sub-maps
 
@@ -414,14 +451,16 @@ edge, the canvas grows past the cells to hold it.
 - A UI element is a card with a small, generic sketch of its kind (form fields and a button for a form, an
   envelope header for an email, an icon and lines for a message), its name, and its kind. The sketch says what
   kind of element it is, not how it looks, and is the same for every element of that kind.
-- Below the name are the content it draws ([What a card shows](#what-a-card-shows)) and, with `actions: rows`,
+- Below the name are its conditions, first, as rows tinted in the accent's soft colour, each with a glyph for its
+  kind in the accent (a tick in a circle for `needs`, a cylinder for `loads`, a diamond for `when`) and its label;
+  then the content it draws ([What a card shows](#what-a-card-shows)) and, with `actions: rows`,
   its actions, as rows in the order they are written. A field shows a small input with its label, marked when
   required. An info shows its label. A list shows its label and a small table, grid or list sign, with its items'
   content and actions indented beneath it. A group shows its label and how much it holds. A summary row is
   quieter than the rest.
 - A process is a compact dark node with its name, and its outcomes as rows when they are drawn as rows.
 - An actor is a figure with its name.
-- A card with requirements shows how many it has, counting those on its content, actions and outcomes.
+- A card with requirements shows how many it has, counting those on its conditions, content, actions and outcomes.
 - Lanes are bands with their names at the left.
 
 ### Lines
@@ -442,7 +481,8 @@ Lines are routed by the renderer. The author never places them.
 
 ### Reading a canvas
 
-- Choosing a card shows its details: kind, lane, description, requirements, content, actions or outcomes with
+- Choosing a card shows its details: kind, lane, description, requirements, its conditions in order with where
+  each leads, content, actions or outcomes with
   their requirements, refs and mockups, and the cards it leads to and is reached from. Its lines are highlighted
   and the rest dimmed.
 - The canvas has a look of its own, neutral and the same in every project, like the sitemap's. It does not take
@@ -499,7 +539,7 @@ The data is JSON, shaped like the block:
 - Cards, items, lanes and links keep the order they are written in, and the block is written back in that order.
 - Item properties: a field has `fieldType` and `required`; an info has `infoType`; a list has `form` (`table`,
   `gallery` or `list`), `empty` and its contents in `items`; a group has its contents in `items`; an outcome has
-  `tone`. Every content item has `key`. A type or form left out of the block is its default in the data.
+  `tone`; a condition is `{ "type": "condition", "kind": "needs" | "loads" | "when", "id", "label", "reqs" }`. Every content item has `key`. A type or form left out of the block is its default in the data.
 - A flow card also has `target`, the value of its `map:`.
 - `at` is `null` for a card the renderer places. `arrow` is `step` for `->` and `delivery` for `~>`.
 - Requirements are numbered by their position in `reqs`, so moving one changes the address of those after it
@@ -513,8 +553,8 @@ form, so that a change shows as a small difference:
 - the `map` line and its properties, then the lanes, then the cards, then the links, each in the order the data
   holds them, with a blank line between cards;
 - two spaces for each level of indentation;
-- a card's properties in the order `desc`, `req`, `refs`, `mockup`, `source`, then its content, actions and
-  outcomes in their own order;
+- a card's properties in the order `desc`, `req`, `refs`, `mockup`, `source`, `map`, `entry`, `exit`, then its
+  conditions in their order, then its content, actions and outcomes in their own order;
 - each text on one line, and settings left out where they have their default value.
 
 It changes only what was changed, and keeps the order of everything else. A `%%` comment on the line before a
@@ -526,15 +566,16 @@ An editor works on the data and shows it as the canvas, so that what the editor 
 
 - Dragging a card moves it to the nearest free cell, or half cell, and writes its `@`. A card can't be dropped
   where another card is.
-- Drawing from a card, or from one of its actions or outcomes, to another card makes a link from it.
+- Drawing from a card, or from one of its actions, outcomes or conditions, to another card makes a link from it.
 - Changing a card's name, description, requirements or content changes the data, and the block written back.
 - Ids are made from names when things are created and don't change after, whatever the name becomes
   ([Addresses](#addresses)).
 - To draw its handles over the canvas (a selected card's outline, its ports, a line being drawn) and to turn a
   point into a cell, an editor asks the renderer where it put everything: the canvas's size, the width of a
   column and the height of a row, the lane header's width, each lane's top, height and rows, each card's box,
-  cell and lane (and whether the renderer placed it), each action's and outcome's row on its card, and each line's
-  points and label. These are the renderer's own pixels, so they always match what it draws.
+  cell and lane (and whether the renderer placed it), each action's, outcome's and condition's row on its card,
+  where the card's own links (from no port) leave it (to a later column, the same column and an earlier one), and
+  each line's points and label. These are the renderer's own pixels, so they always match what it draws.
 
 ## Cards kept elsewhere
 
@@ -576,22 +617,24 @@ An interaction map **must** have:
 
 - a `map` line first, with an id unique in the project space;
 - unique card ids in the map, and unique ids for everything on each card;
-- a known kind on every card; content and `action` only on UI elements, `outcome` only on processes and flows,
+- a known kind on every card; content, `action` and conditions only on UI elements, `outcome` only on processes and flows,
   `map` only on flows and on every flow, and no `entry` or `exit` on an actor;
 - for a flow card whose map is among the maps checked, every outcome naming one of that map's exits;
 - a known type on every field and info, and a known form on every list; only `field`, `info`, `action`, `req` and
   `empty` inside a list, and only `field`, `info` and `req` inside a group;
 - a lane on every card when the map has lanes, naming a declared lane, and none when it has none;
 - no two cards in the same place ([Placement](#placement));
-- every link naming cards, actions and outcomes that exist, with `->` or `~>`;
-- no link both from an outcome and marked `success` or `failure` differently from it;
+- every link naming cards, actions, outcomes and conditions that exist, with `->` or `~>`;
+- no link both from an outcome and marked `success` or `failure` differently from it, nor from a `needs` or
+  `loads` condition and marked `success`;
 - every reference well-formed, and every path reference (`file:` or bare) an existing file of the project space.
   Ids in other systems are checked only where the tool knows that system.
 
 These are reported, since each is usually a gap in the map:
 
 - a card nothing links to or from;
-- a declared action or outcome that starts no link;
+- a declared action or outcome that starts no link, and a condition with nowhere to go (when it isn't met, can't
+  be retrieved, or is true);
 - a process with no link leaving it, or a process that only links to processes and never reaches a UI element;
 - a link from an actor to anything but a UI element (a person reaches a process only through something they use);
 - a delivery (`~>`) that doesn't reach an `email`, `sms` or `notification`;
@@ -619,6 +662,7 @@ card-prop   = "desc:" text NL
             | "map:" ( id | reference ) NL
             | "entry" NL
             | "exit" id NL
+            | ( "needs" | "loads" | "when" ) id label NL { INDENT INDENT req-line }
             | field | info | action
             | "list" id label [ "table" | "gallery" | "list" ] [ "key" ] NL
                 { INDENT INDENT ( field | info | action | req-line | "empty:" text NL ) }

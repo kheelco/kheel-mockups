@@ -8,6 +8,7 @@
  *   checkFlows([map, …])     → { errors, warnings }        flow cards checked against the maps they stand for
  *   render(map, options)     → string                      the canvas as a self-contained SVG
  *   geometry(map)            → { width, height, lanes, cards, links, … }  where render() puts everything, for editors
+ *                                                        (each card's box, cell, ports and edge: where its own links leave it)
  *   mount(element, input, options)                         an interactive canvas with card details
  *   blocks(markdown)         → [string]                    the interaction-map blocks in a Markdown file
  *
@@ -22,7 +23,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '0.3.1';
+  const VERSION = '0.4.0';
   const UI = ['page', 'panel', 'form', 'dialog', 'message', 'email', 'sms', 'notification'];
   const KINDS = [...UI, 'process', 'flow', 'actor'];
   const FIELD_TYPES = ['text', 'long-text', 'email', 'password', 'number', 'money', 'date', 'time', 'choice', 'multi-choice', 'toggle', 'file', 'search'];
@@ -39,19 +40,25 @@
     content: new RegExp(`^(field|info|list|group)\\s+(${ID})\\s+${Q}((?:\\s+[a-z-]+)*)\\s*$`),
     action: new RegExp(`^action\\s+(${ID})\\s+${Q}\\s*$`),
     outcome: new RegExp(`^outcome\\s+(${ID})\\s+${Q}(?:\\s+(success|failure))?\\s*$`),
+    condition: new RegExp(`^(needs|loads|when)\\s+(${ID})\\s+${Q}\\s*$`),
     req: /^req(?:\s+([A-Za-z0-9][\w.-]*))?\s*:\s*(.*)$/,
     reference: /^(?:[a-z][a-z0-9-]+:)?(?:"(?:[^"\\]|\\.)*"|\S+)$/
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const unquote = s => s.replace(/\\(["\\])/g, '$1');
   const quote = s => '"' + String(s).replace(/(["\\])/g, '\\$1') + '"';
-  const isPort = x => x.type === 'action' || x.type === 'outcome';
+  const isPort = x => x.type === 'action' || x.type === 'outcome' || x.type === 'condition';
+  // A condition's tone is its kind's: a needs or loads link is where a failure goes; a when link has none.
+  const toneOf = x => x.type === 'condition' ? (x.kind === 'when' ? null : 'failure') : (x.tone || null);
+  // A UI element's conditions come before everything else on it, in their order.
+  const ordered = items => [...items.filter(x => x.type === 'condition'), ...items.filter(x => x.type !== 'condition')];
   const allItems = card => card.items.flatMap(x => [x, ...(x.items || [])]);
 
   /* ------------------------------------------------------------------ parse */
 
   function tokens(s) { return (s.match(/(?:[a-z][a-z0-9-]+:)?"(?:[^"\\]|\\.)*"|\S+/g) || []); }
 
+  const IDS = new WeakMap();
   function parse(text) {
     const errors = [], warnings = [];
     let map = null, card = null, item = null, child = null, cont = null;
@@ -95,8 +102,9 @@
         return;
       }
       const addReq = (o, mm) => { const r = { id: mm[1] || null, text: mm[2] }; o.reqs.push(r); cont = { obj: r, key: 'text', indent: ind }; };
-      const taken = id => allItems(card).some(x => x.id === id);
-      const make = (o) => { if (taken(o.id)) { err(`"${o.id}" is already on ${card.id}.`); return null; } return o; };
+      // a card's item ids, kept as they are added, so a card with many items isn't scanned for each
+      const ids = IDS.get(card) || (IDS.set(card, new Set()), IDS.get(card));
+      const make = (o) => { if (ids.has(o.id)) { err(`"${o.id}" is already on ${card.id}.`); return null; } ids.add(o.id); return o; };
       const content = mm => {
         const type = mm[1], o = { type, id: mm[2], label: unquote(mm[3]) };
         const allowed = type === 'field' ? FIELD_TYPES : type === 'info' ? INFO_TYPES : type === 'list' ? LIST_FORMS : [];
@@ -149,6 +157,11 @@
         if (!ui) { err(`an action belongs on a UI element, not a ${card.kind}.`); return; }
         const o = make({ type: 'action', id: m[1], label: unquote(m[2]), reqs: [] }); if (o) { card.items.push(o); item = { o, ind }; }
       }
+      else if ((m = t.match(RE.condition))) {
+        if (!ui) { err(`a condition belongs on a UI element, not a ${card.kind}.`); return; }
+        const o = make({ type: 'condition', kind: m[1], id: m[2], label: unquote(m[3]), reqs: [] });
+        if (o) { card.items.splice(card.items.filter(x => x.type === 'condition').length, 0, o); item = { o, ind }; }
+      }
       else if ((m = t.match(RE.outcome))) {
         if (card.kind !== 'process' && card.kind !== 'flow') { err(`an outcome belongs on a process or a flow, not a ${card.kind}.`); return; }
         const o = make({ type: 'outcome', id: m[1], label: unquote(m[2]), tone: m[3] || null, reqs: [] }); if (o) { card.items.push(o); item = { o, ind }; }
@@ -180,6 +193,7 @@
       else if (x.type === 'group') out.push(`${pad}group ${x.id} ${quote(x.label)}${x.key ? ' key' : ''}`);
       else if (x.type === 'action') out.push(`${pad}action ${x.id} ${quote(x.label)}`);
       else if (x.type === 'outcome') out.push(`${pad}outcome ${x.id} ${quote(x.label)}${x.tone ? ' ' + x.tone : ''}`);
+      else if (x.type === 'condition') out.push(`${pad}${x.kind} ${x.id} ${quote(x.label)}`);
       reqs(x.reqs || [], pad + '  ');
       (x.items || []).forEach(k => item(k, pad + '  '));
       if (x.type === 'list' && x.empty) out.push(`${pad}  empty: ${x.empty}`);
@@ -195,7 +209,7 @@
       if (c.target) out.push(`  map: ${c.target}`);
       if (c.entry) out.push('  entry');
       if (c.exit) out.push(`  exit ${c.exit}`);
-      c.items.forEach(x => item(x, '  '));
+      ordered(c.items).forEach(x => item(x, '  '));
     });
     if (map.links.length) {
       out.push('');
@@ -226,15 +240,16 @@
       let p = null;
       if (l.port) {
         p = allItems(a).find(x => x.id === l.port && isPort(x));
-        if (!p) { errors.push(`${lineOf(l)}${l.from} has no action or outcome "${l.port}".`); return; }
-        if (l.tone && p.tone && l.tone !== p.tone) errors.push(`${lineOf(l)}the link says ${l.tone} but the outcome says ${p.tone}.`);
+        if (!p) { errors.push(`${lineOf(l)}${l.from} has no action, outcome or condition "${l.port}".`); return; }
+        if (l.tone && toneOf(p) && l.tone !== toneOf(p)) errors.push(`${lineOf(l)}the link says ${l.tone} but the ${p.type === 'condition' ? p.kind + ' condition is' : 'outcome says'} ${toneOf(p)}.`);
       }
-      links.push({ m: l, a, b, p, kind: l.arrow === 'delivery' ? 'deliv' : (l.tone || (p && p.tone) || 'step') });
+      links.push({ m: l, a, b, p, kind: l.arrow === 'delivery' ? 'deliv' : (l.tone || (p && toneOf(p)) || 'step') });
     });
     map.cards.forEach(c => {
       const out = links.filter(l => l.a === c), inn = links.filter(l => l.b === c);
       if (!out.length && !inn.length) warnings.push(`${c.id} is linked to nothing.`);
-      allItems(c).filter(isPort).forEach(p => { if (!out.some(l => l.p === p)) warnings.push(`${c.id}.${p.id} starts no link.`); });
+      const nowhere = { needs: 'when it isn\'t met', loads: 'when it can\'t be retrieved', when: 'when it is true' };
+      allItems(c).filter(isPort).forEach(p => { if (!out.some(l => l.p === p)) warnings.push(p.type === 'condition' ? `${c.id}.${p.id} has nowhere to go ${nowhere[p.kind]}.` : `${c.id}.${p.id} starts no link.`); });
       if (c.kind === 'process' && !out.length) warnings.push(`process ${c.id} leads nowhere.`);
       if (c.kind === 'process' && out.length && out.every(l => l.b.kind === 'process')) warnings.push(`process ${c.id} never reaches a UI element.`);
       if (c.kind === 'actor') out.forEach(l => { if (!UI.includes(l.b.kind) && l.b.kind !== 'flow') warnings.push(`actor ${c.id} should reach a UI element, not ${l.b.id}.`); });
@@ -329,7 +344,7 @@
       const sum = () => { if (!done && mode !== 'hidden') { add({ type: 'summary', label: more(hidden) }, depth); done = true; } };
       if (last < 0) sum();
       items.forEach((x, i) => {
-        if (isPort(x)) { if (acts) add(x, depth); }
+        if (isPort(x)) { if (acts || x.type === 'condition') add(x, depth); }
         else if (shown.has(x)) {
           if (x.type === 'group') {
             const ks = mode === 'all' || x.key ? x.items : x.items.filter(k => k.key), rest = x.items.filter(k => !ks.includes(k));
@@ -341,7 +356,7 @@
         if (i === last) sum();
       });
     };
-    level(card.items, 0);
+    level(ordered(card.items), 0);
     return { rows: out, height: y };
   }
 
@@ -376,6 +391,7 @@ ${scope} .c-row{fill:var(--sunk)}${scope} .c-rowt{font-size:11.5px;fill:var(--in
 ${scope} .c-cont{font-size:11.5px}${scope} .c-listt{font-size:11.5px;font-weight:650}${scope} .c-type{font-size:10px;fill:var(--ink3)}
 ${scope} .c-sum{font-size:11px;font-style:italic;fill:var(--ink3)}${scope} .c-gl{stroke:var(--ink3);fill:none}
 ${scope} .c-port{fill:var(--ink2)}
+${scope} .c-cond{fill:var(--accent-soft)}${scope} .c-condt{font-size:11.5px;fill:var(--ink)}${scope} .c-cg{fill:none;stroke:var(--accent);stroke-width:1.3}
 ${scope} .c-req{fill:var(--accent-soft)}${scope} .c-reqt{font-size:10px;font-weight:650;fill:var(--accent)}
 ${scope} .c-proc{fill:var(--proc)}${scope} .c-pname{font-size:12.5px;font-weight:650;fill:var(--on-proc)}${scope} .c-pkind{font-size:11px;fill:var(--on-proc2)}
 ${scope} .c-prow{fill:var(--proc-row)}${scope} .c-prowt{font-size:11.5px;fill:var(--on-proc)}
@@ -482,7 +498,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
         pts = [[sx, py], [gA, py], [gA, hy], [gB, hy], [gB, ty], [tx, ty]];
       }
       const P = poly(pts); l.d = P.d; l.pts = P.pts;
-      l.text = l.m.label || (l.p && map.actions === 'labels' ? l.p.label : null);
+      l.text = l.m.label || (l.p && l.p.type !== 'condition' && map.actions === 'labels' ? l.p.label : null);
     });
     const placed = [], boxes = [...V.values()];
     L.forEach(l => {
@@ -507,6 +523,12 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     return { V, L, lanes, W: Math.ceil(mx), H: Math.ceil(my), LH, hasL };
   }
 
+  // A condition's glyph, in the accent: a tick in a circle (needs), a cylinder (loads), a diamond (when).
+  function condGlyph(kind, x, y) {
+    if (kind === 'needs') return `<circle class="c-cg" cx="${x + 6}" cy="${y + 10}" r="5.5"/><path class="c-cg" d="M${x + 3.3},${y + 10} l2,2 l3.6,-4"/>`;
+    if (kind === 'loads') return `<ellipse class="c-cg" cx="${x + 6}" cy="${y + 5.5}" rx="5.5" ry="2.2"/><path class="c-cg" d="M${x + .5},${y + 5.5} v9 a5.5,2.2 0 0 0 11,0 v-9 M${x + .5},${y + 10} a5.5,2.2 0 0 0 11,0"/>`;
+    return `<path class="c-cg" d="M${x + 6},${y + 4} l6,6 l-6,6 l-6,-6z"/>`;
+  }
   function drawCard(v, map, links) {
     const c = v.m;
     const reqN = c.reqs.length + allItems(c).reduce((n, x) => n + (x.reqs || []).length, 0);
@@ -535,6 +557,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
         const ry = v.rowsTop + y, ix = v.x + 10 + depth * 12;
         if (it.type === 'summary') { g += `<text class="c-sum" x="${ix + 2}" y="${ry + 12}">${esc(trunc(it.label, 26))}</text>`; return; }
         if (it.type === 'action') { g += `<rect class="c-row" x="${ix - 4}" y="${ry}" width="${v.x + v.w - 6 - (ix - 4)}" height="${ROWH - 4}" rx="5"/><text class="c-rowt" x="${ix + 4}" y="${ry + 14}">${esc(trunc(it.label, 24 - depth * 2))}</text>`; return; }
+        if (it.type === 'condition') { g += `<rect class="c-cond" x="${ix - 4}" y="${ry}" width="${v.x + v.w - 6 - (ix - 4)}" height="${ROWH - 4}" rx="5"/>${condGlyph(it.kind, ix + 1, ry)}<text class="c-condt" x="${ix + 17}" y="${ry + 14}">${esc(trunc(it.label, 22 - depth * 2))}</text>`; return; }
         if (it.type === 'outcome') { const dot = it.tone === 'success' ? 'c-ok' : it.tone === 'failure' ? 'c-bad' : ''; g += `<rect class="c-row" x="${ix - 4}" y="${ry}" width="${v.x + v.w - 6 - (ix - 4)}" height="${ROWH - 4}" rx="5"/>${dot ? `<circle class="${dot}" cx="${ix + 7}" cy="${ry + 10}" r="4"/>` : ''}<text class="c-rowt" x="${ix + (dot ? 17 : 4)}" y="${ry + 14}">${esc(trunc(it.label, 22 - depth * 2))}</text>`; return; }
         const type = it.type === 'field' ? it.fieldType : it.type === 'info' ? it.infoType : null;
         const right = it.type === 'group' ? count : type && type !== 'text' ? type : '';
@@ -564,7 +587,10 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     Y.V.forEach(v => {
       const ports = {};
       if (v.m.kind !== 'actor') v.rows.forEach(({ it, y, h }) => { if (isPort(it)) ports[it.id] = { y: v.rowsTop + y + h / 2 - 2, left: v.x, right: v.x + v.w }; });
-      cards[v.m.id] = { x: v.x, y: v.y, w: v.w, h: v.h, column: v.col, row: v.row, lane: v.m.lane || null, placed: v.auto, ports };
+      // where the card's own links (from no action, outcome or condition) leave it: to a later column, to the same
+      // column, and to an earlier one
+      const edge = { forward: { x: v.x + v.w, y: v.headY - 8 }, same: { x: v.x + v.w, y: v.headY + 10 }, back: { x: v.x, y: v.headY + 10 } };
+      cards[v.m.id] = { x: v.x, y: v.y, w: v.w, h: v.h, column: v.col, row: v.row, lane: v.m.lane || null, placed: v.auto, ports, edge };
     });
     return {
       width: Y.W, height: Y.H, laneHeader: Y.LH, column: CW, row: CH,
@@ -620,7 +646,10 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     const out = R.links.filter(l => l.a === c), inn = R.links.filter(l => l.b === c);
     const via = l => l.m.label || (l.p && l.p.label) || '';
     const reqs = r => r && r.length ? `<ol>${r.map(x => `<li>${x.id ? `<b>${esc(x.id)}</b> ` : ''}${esc(x.text)}</li>`).join('')}</ol>` : '';
-    const name = { action: 'Action', outcome: 'Outcome', field: 'Field', info: 'Info', list: 'List', group: 'Group' };
+    const name = { action: 'Action', outcome: 'Outcome', field: 'Field', info: 'Info', list: 'List', group: 'Group', needs: 'Needs', loads: 'Loads', when: 'When' };
+    const conds = c.items.filter(x => x.type === 'condition');
+    const goes = x => { const l = out.find(k => k.p === x); return l ? ` → ${esc(l.b.name)}` : ' <span class="k">(no link)</span>'; };
+    const condList = conds.length ? `<div class="part"><b>Conditions</b> <span class="k">checked in this order before it shows</span><ul>${conds.map(x => `<li>${name[x.kind]}: ${esc(x.label)}${goes(x)} <span class="addr">.${esc(x.id)}</span>${reqs(x.reqs)}</li>`).join('')}</ul></div>` : '';
     const notes = x => { const n = []; const t = x.fieldType || x.infoType || (x.type === 'list' ? x.form : null); if (t && t !== 'text') n.push(t); if (x.required) n.push('required'); if (x.key) n.push('key'); if (x.tone) n.push(x.tone); return n.length ? ` <span class="k">(${n.map(esc).join(', ')})</span>` : ''; };
     const item = x => `<div class="part"><b>${name[x.type]}: ${esc(x.label)}</b>${notes(x)} <span class="addr">.${esc(x.id)}</span>${reqs(x.reqs)}${x.items && x.items.length ? `<ul>${x.items.map(k => `<li>${name[k.type]}: ${esc(k.label)}${notes(k)} <span class="addr">.${esc(k.id)}</span>${reqs(k.reqs)}</li>`).join('')}</ul>` : ''}${x.empty ? `<p>When empty: ${esc(x.empty)}</p>` : ''}</div>`;
     const lane = c.lane ? ' · ' + esc((map.lanes.find(l => l.id === c.lane) || {}).name || c.lane) : '';
@@ -630,7 +659,7 @@ ${scope} .mk-step{fill:var(--ink2)}${scope} .mk-deliv{fill:var(--ink3)}${scope} 
     const ends = [c.entry ? 'starts the map (entry)' : '', c.exit ? `ends the map (exit <span class="addr">${esc(c.exit)}</span>)` : ''].filter(Boolean);
     return `<h3>Details</h3><h4>${esc(c.name)}</h4><div class="k">${c.kind === 'process' || c.kind === 'actor' ? c.kind : c.kind === 'flow' ? 'flow (another map)' : 'UI element · ' + c.kind}${lane} · <span class="addr">${esc(map.map)}/${esc(c.id)}</span></div>
       ${c.desc ? `<p>${esc(c.desc)}</p>` : ''}${flow}${ends.length ? `<p class="k">This card ${ends.join(' and ')}.</p>` : ''}${c.reqs.length ? `<div class="part"><b>Requirements</b>${reqs(c.reqs)}</div>` : ''}
-      ${c.items.map(item).join('')}${refs('Refs', c.refs)}${refs('Mockups', c.mockups)}${refs('Source', c.source ? [c.source] : [])}
+      ${condList}${c.items.filter(x => x.type !== 'condition').map(item).join('')}${refs('Refs', c.refs)}${refs('Mockups', c.mockups)}${refs('Source', c.source ? [c.source] : [])}
       ${out.length ? `<div class="part"><b>Leads to</b><ul>${out.map(l => `<li>${esc(l.b.name)}${via(l) ? ` <span class="k">(${esc(via(l))})</span>` : ''}${l.m.arrow === 'delivery' ? ' <span class="k">delivered</span>' : ''}</li>`).join('')}</ul></div>` : ''}
       ${inn.length ? `<div class="part"><b>Reached from</b><ul>${inn.map(l => `<li>${esc(l.a.name)}${via(l) ? ` <span class="k">(${esc(via(l))})</span>` : ''}</li>`).join('')}</ul></div>` : ''}`;
   }
