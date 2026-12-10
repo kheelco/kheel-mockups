@@ -48,8 +48,12 @@ Go through the flow as the person meets it, then as the system handles it:
   the lists they browse, and the actions they can take.
 - **Each process** the system runs between elements: validates, saves, sends, decides. Give every process its
   **outcomes**. A process that can fail has a `failure` outcome, and every outcome leads somewhere.
-- **Conditions** are processes too. "2FA if activated" is a process *Check two-factor setting* with outcomes
-  *On* and *Off*, each leading on; an optional step is a branch, not a footnote.
+- **Conditions on an element.** What must hold before an element shows (signed in, a member, the record found),
+  data it retrieves, and branches it takes instead of showing are written on the element itself as `needs`,
+  `loads` and `when` ([Conditions](#conditions)), each with a link to where the person goes.
+- **Decisions between steps** are processes. "2FA if activated" is a process *Check two-factor setting* with
+  outcomes *On* and *Off*, each leading on; an optional step is a branch, not a footnote. A check many elements
+  share can be a process in front of them, rather than a `needs` on each.
 - **Deliveries.** What is sent and reaches the person later, elsewhere (an email, a text, a notification), is a
   delivery (`~>`) to an `email`, `sms` or `notification` card, usually in its own lane.
 - **Recovery.** Where the person goes after each failure: back to the form with errors, to a message with a way
@@ -180,11 +184,40 @@ The first eight are UI elements. A card's properties, all optional, in this orde
 | `map: <map-id>` | The map a `flow` card stands for. Required on flows, and only there. |
 | `entry` | Marks where the map starts when a flow card in another map leads into it. |
 | `exit <exit-id>` | Marks a card where the map ends and hands back, naming that way out. |
+| `needs`, `loads`, `when` | Conditions taken before the element shows (below). UI elements only. |
 | `field`, `info`, `list`, `group` | Content (below). UI elements only. |
 | `action <id> "<label>"` | Something the person does: a button, a link, a submission. UI elements only. |
 | `outcome <id> "<label>" [success\|failure]` | A way a process or a flow can end. Processes and flows only. |
 
-Content items, actions and outcomes may carry `req` lines of their own, indented under them.
+Conditions, content items, actions and outcomes may carry `req` lines of their own, indented under them.
+
+### Conditions
+
+A UI element can say what must hold before it shows, and where the person goes when it doesn't:
+
+```
+page reader "Document, read only" @ 1,0 in app
+  needs signed-in "Signed in"
+  needs member "Member of the space"
+  loads document "Document"
+  when can-edit "Can edit"
+  action comment "Comment"
+
+reader.signed-in -> signin : not signed in
+reader.member -> no-access : not a member
+reader.document -> not-found : missing
+reader.can-edit -> editor : shown instead
+```
+
+- `needs <id> "<label>"`: must be true for the element to show; its link is where the person goes when it isn't.
+- `loads <id> "<label>"`: data the element retrieves; its link is where they go when it can't be retrieved.
+- `when <id> "<label>"`: a branch; its link is where they go when it is true.
+
+They are taken in the order written: the first `needs` not met, `loads` that fails or `when` that is true sends the
+person along its link; otherwise the element shows. Labels are plain text. Each is a port, linked like an action,
+with an id unique on the card. Links from `needs` and `loads` are failures; a `when` link has no tone unless it
+gives one. They are written first among the card's items and drawn as tinted rows at the top of its content, with
+`actions: rows` or `labels`.
 
 **Content** is the key content, not every label on the screen: enough that a reader knows what the element is for
 and a mockup knows what it must show. State every item, however many; the card decides what to draw.
@@ -210,7 +243,7 @@ and a mockup knows what it must show. State every item, however many; the card d
 
 **Links.** `<from>[.<port>] -> <to> [: <label>] [success|failure]` is a step: the person acts, or a process hands
 over. `<from>[.<port>] ~> <to> [: <label>]` is a delivery, reaching the person later elsewhere. The port is an
-action or outcome on the `from` card (including an action inside a list); a link from a port takes its label and
+action, outcome or condition on the `from` card (including an action inside a list); a link from a port takes its label and
 tone unless it gives its own. `success`/`failure` marks a link that isn't from an outcome. Links run one way, in
 the direction people move; going back with the browser isn't recorded. Declaring actions is optional: a map can
 put them on the lines alone (`signup -> validate : Subscribe`).
@@ -262,7 +295,7 @@ It reports, with file and line, what doesn't parse and what breaks the rules (du
 port that doesn't exist, two cards in one place, a lane missing, a path reference to a file that doesn't exist, a
 map id used twice, a flow card with an outcome its sub-map has no exit for), and exits 1 if there are any.
 Give it the whole project space (a folder) so that flow cards find the maps they stand for. Fix every error. It also reports **gaps**, as warnings: a card
-nothing links to or from, an action or outcome that starts no link, a process that never reaches a UI element, a
+nothing links to or from, an action or outcome that starts no link, a condition with nowhere to go, a process that never reaches a UI element, a
 delivery that doesn't reach an email, text or notification, a form with no field, a card it had to place, a
 flow card whose map isn't found, a sub-map exit the flow card has no outcome for. Each
 is usually a missing flow: fix it, or say in your report why it stands. `--json` prints the maps as data instead.

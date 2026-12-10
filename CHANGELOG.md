@@ -5,6 +5,17 @@ Each release of kheel-mockups, newest first. The release workflow uses a version
 
 ## Unreleased
 
+- **Conditions on a UI element in interaction maps.** A UI element can now say what must hold before it shows, and
+  where the person goes when it doesn't, on the element itself: `needs signed-in "Signed in"` (must be true),
+  `loads document "Document"` (data it retrieves) and `when can-edit "Can edit"` (a branch), taken in the order
+  written. Each is a port with its own link; links from `needs` and `loads` are failures. They are drawn as the
+  card's first rows, tinted, with a glyph for their kind, listed in a card's details, and checked: a condition on a
+  process, flow or actor is an error, and one with nowhere to go is a gap. The renderer is 0.4.0.
+- **Where a card's own links leave it.** `geometry(map)` now gives each card's `edge`: where a link from the card
+  itself (not from an action, outcome or condition) leaves it, to a later column, the same column and an earlier
+  one, so an editor can put its handle there without copying the renderer's rules.
+- **Reading a card with many items is quicker.** The parser keeps a card's item ids in a set, so a card with
+  thousands of items no longer takes time growing with their square.
 - **Interaction maps.** A new kind of diagram between mockups and sitemaps: the UI elements a person uses (forms,
   pages, panels, messages, emails), the processes the system runs between them, and the links that join them,
   including the branches a process takes when it succeeds or fails. A map is a fenced `interaction-map` block in
